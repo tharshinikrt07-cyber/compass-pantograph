@@ -53,7 +53,98 @@
       depleted: false,
       prevStylus: null,
     },
+    feedback: {
+      message: "",
+      timer: 0,
+      type: "warn",
+    },
   };
+
+  function triggerErrorFeedback(message, type = "error") {
+    state.feedback.message = message;
+    state.feedback.type = type;
+    state.feedback.timer = 1.6;
+  }
+
+  function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function checkCollisions(stylusX, stylusY) {
+    const c = state.chartRect;
+    const margin = 12;
+
+    // 1. Nautical chart boundary collision
+    if (
+      stylusX <= c.x + margin ||
+      stylusX >= c.x + c.w - margin ||
+      stylusY <= c.y + margin ||
+      stylusY >= c.y + c.h - margin
+    ) {
+      triggerErrorFeedback("BOUNDARY REACHED \u2022 KEEP STYLUS INSIDE CHART", "boundary");
+      return;
+    }
+
+    // 2. Drawing wall collision
+    const wall = getDrawingWallRect(c);
+    if (
+      stylusX >= wall.x - 8 &&
+      stylusX <= wall.x + wall.w + 8 &&
+      stylusY >= wall.y - 8 &&
+      stylusY <= wall.y + wall.h + 8
+    ) {
+      triggerErrorFeedback("WALL COLLISION \u2022 TRACE ON THE CHART, NOT THE WALL", "boundary");
+      return;
+    }
+
+    // 3. Off-path blueprint tracing check
+    const pts = state.trace.waypoints;
+    if (state.pointer.active && !state.trace.completed && pts.length > 1 && state.trace.visitedCount > 0) {
+      const prev = pts[state.trace.visitedCount - 1];
+      const next = pts[state.trace.visitedCount];
+      if (prev && next) {
+        const dist = pointToSegmentDist(stylusX, stylusY, prev.x, prev.y, next.x, next.y);
+        if (dist > 68) {
+          triggerErrorFeedback("OFF TRACE PATH \u2022 FOLLOW THE GOLD GUIDE LINE", "trace");
+        }
+      }
+    }
+  }
+
+  function drawFeedbackBanner() {
+    if (state.feedback.timer <= 0 || !state.feedback.message) return;
+    const alpha = Math.min(1, state.feedback.timer / 0.45);
+    const cx = state.width * 0.5;
+    const y = 66;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+    const textW = ctx.measureText(state.feedback.message).width;
+    const padX = 16;
+    const boxW = textW + padX * 2;
+    const boxH = 30;
+
+    ctx.fillStyle = state.feedback.type === "boundary" ? "rgba(138, 32, 24, 0.92)" : "rgba(148, 86, 18, 0.92)";
+    ctx.beginPath();
+    ctx.roundRect(cx - boxW * 0.5, y - boxH * 0.5, boxW, boxH, 999);
+    ctx.fill();
+
+    ctx.strokeStyle = state.feedback.type === "boundary" ? "#ff8a7a" : "#ffd26a";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff6e5";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(state.feedback.message, cx, y + 0.5);
+    ctx.restore();
+  }
 
   function buildTraceWaypoints() {
     const cx = state.width * 0.5;
@@ -1761,6 +1852,7 @@
     const qy = py + (ey - by);
 
     // Record stylus ink trail at D
+    checkCollisions(dx, dy);
     checkTraceProgress(dx, dy);
     state.trail.push({ x: dx, y: dy });
     if (state.trail.length > 110) {
@@ -1984,6 +2076,7 @@
     drawPantograph(cx, cy, radius);
     drawEnlargedBlueprintLive(state.chartRect);
     drawPressureGauge(cx, state.height - 92);
+    drawFeedbackBanner();
   }
 
   function loop(timestamp) {
@@ -1996,6 +2089,9 @@
     state.scaleRatio += (state.targetScaleRatio - state.scaleRatio) * Math.min(1, dt * 10);
     updateCompass(dt);
     updatePressure(dt);
+    if (state.feedback.timer > 0) {
+      state.feedback.timer = Math.max(0, state.feedback.timer - dt);
+    }
     render();
     requestAnimationFrame(loop);
   }
