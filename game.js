@@ -584,6 +584,176 @@
 
     // Draw chart border & brass rivets on top
     drawChartBorder(rect);
+
+    // Draw pinned miniature engineering blueprint on top-right of chart
+    drawMiniatureBlueprint(rect);
+  }
+
+  function drawMiniatureBlueprint(rect) {
+    const bpW = Math.min(200, Math.max(132, rect.w * 0.2));
+    const bpH = Math.round(bpW * 0.68);
+    const bpX = rect.x + rect.w - bpW - 24;
+    const bpY = rect.y + 22;
+
+    cctx.save();
+    cctx.translate(bpX + bpW * 0.5, bpY + bpH * 0.5);
+    cctx.rotate(0.045);
+    cctx.translate(-bpW * 0.5, -bpH * 0.5);
+
+    // Soft cast shadow on parchment
+    cctx.save();
+    cctx.shadowColor = "rgba(10, 12, 18, 0.5)";
+    cctx.shadowBlur = 14;
+    cctx.shadowOffsetX = 3;
+    cctx.shadowOffsetY = 6;
+    cctx.fillStyle = "#0e3a61";
+    cctx.fillRect(0, 0, bpW, bpH);
+    cctx.restore();
+
+    // Prussian-blue blueprint base gradient
+    const bgGrad = cctx.createLinearGradient(0, 0, bpW, bpH);
+    bgGrad.addColorStop(0, "#124978");
+    bgGrad.addColorStop(1, "#0b2e4d");
+    cctx.fillStyle = bgGrad;
+    cctx.fillRect(0, 0, bpW, bpH);
+
+    // Fine engineering grid
+    const step = 12;
+    cctx.strokeStyle = "rgba(180, 224, 255, 0.14)";
+    cctx.lineWidth = 0.6;
+    cctx.beginPath();
+    for (let gx = step; gx < bpW; gx += step) {
+      cctx.moveTo(gx, 0);
+      cctx.lineTo(gx, bpH);
+    }
+    for (let gy = step; gy < bpH; gy += step) {
+      cctx.moveTo(0, gy);
+      cctx.lineTo(bpW, gy);
+    }
+    cctx.stroke();
+
+    // Double white drafting border
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.8)";
+    cctx.lineWidth = 1.2;
+    cctx.strokeRect(5, 5, bpW - 10, bpH - 10);
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.38)";
+    cctx.lineWidth = 0.7;
+    cctx.strokeRect(8, 8, bpW - 16, bpH - 16);
+
+    // Left diagram: Concentric circles + inscribed hexagon & triangle
+    const gcx = bpW * 0.32;
+    const gcy = bpH * 0.46;
+    const gr = Math.min(bpW, bpH) * 0.27;
+
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.78)";
+    cctx.lineWidth = 0.9;
+    cctx.beginPath();
+    cctx.arc(gcx, gcy, gr, 0, Math.PI * 2);
+    cctx.stroke();
+
+    cctx.strokeStyle = "rgba(140, 210, 255, 0.55)";
+    cctx.setLineDash([2.5, 2.5]);
+    cctx.beginPath();
+    cctx.arc(gcx, gcy, gr * 0.62, 0, Math.PI * 2);
+    cctx.stroke();
+    cctx.setLineDash([]);
+
+    // Inscribed hexagon
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.82)";
+    cctx.lineWidth = 0.85;
+    cctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 6;
+      const hx = gcx + Math.cos(a) * gr;
+      const hy = gcy + Math.sin(a) * gr;
+      if (i === 0) cctx.moveTo(hx, hy);
+      else cctx.lineTo(hx, hy);
+    }
+    cctx.closePath();
+    cctx.stroke();
+
+    // Inscribed triangle
+    cctx.strokeStyle = "rgba(140, 224, 255, 0.9)";
+    cctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3 - Math.PI / 2;
+      const tx = gcx + Math.cos(a) * gr;
+      const ty = gcy + Math.sin(a) * gr;
+      if (i === 0) cctx.moveTo(tx, ty);
+      else cctx.lineTo(tx, ty);
+    }
+    cctx.closePath();
+    cctx.stroke();
+
+    // Center crosshairs
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.45)";
+    cctx.lineWidth = 0.6;
+    cctx.beginPath();
+    cctx.moveTo(gcx - gr * 1.2, gcy);
+    cctx.lineTo(gcx + gr * 1.2, gcy);
+    cctx.moveTo(gcx, gcy - gr * 1.2);
+    cctx.lineTo(gcx, gcy + gr * 1.2);
+    cctx.stroke();
+
+    // Right diagram: Navigation pattern (square, rhumb rays & bearing arc)
+    const rx = bpW * 0.56;
+    const ry = bpH * 0.2;
+    const rw = bpW * 0.34;
+    const rh = bpH * 0.48;
+
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.72)";
+    cctx.lineWidth = 0.85;
+    cctx.strokeRect(rx, ry, rw, rh);
+
+    // Rhumb diagonals
+    cctx.strokeStyle = "rgba(140, 210, 255, 0.48)";
+    cctx.beginPath();
+    cctx.moveTo(rx, ry);
+    cctx.lineTo(rx + rw, ry + rh);
+    cctx.moveTo(rx + rw, ry);
+    cctx.lineTo(rx, ry + rh);
+    cctx.stroke();
+
+    // Bearing arc & vector arrow
+    const vcx = rx + rw * 0.5;
+    const vcy = ry + rh * 0.5;
+    cctx.strokeStyle = "rgba(245, 222, 160, 0.82)";
+    cctx.lineWidth = 0.9;
+    cctx.beginPath();
+    cctx.arc(vcx, vcy, Math.min(rw, rh) * 0.34, -Math.PI * 0.85, -Math.PI * 0.15);
+    cctx.stroke();
+
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.92)";
+    cctx.beginPath();
+    cctx.moveTo(vcx, vcy);
+    cctx.lineTo(vcx + rw * 0.34, vcy - rh * 0.34);
+    cctx.stroke();
+
+    // Title block at bottom
+    cctx.fillStyle = "rgba(224, 244, 255, 0.85)";
+    cctx.font = '600 7px "Segoe UI", system-ui, sans-serif';
+    cctx.textAlign = "left";
+    cctx.fillText("FIG. IV \u2022 NAV & GEOMETRY SPEC", 13, bpH - 13);
+
+    // Two tiny brass pushpins holding the blueprint
+    const pins = [
+      [14, 12],
+      [bpW - 14, 12],
+    ];
+    for (const [px, py] of pins) {
+      cctx.beginPath();
+      cctx.arc(px, py, 3.2, 0, Math.PI * 2);
+      const pg = cctx.createRadialGradient(px - 1, py - 1, 0.4, px, py, 3.2);
+      pg.addColorStop(0, "#fae09c");
+      pg.addColorStop(1, "#8a5c18");
+      cctx.fillStyle = pg;
+      cctx.fill();
+      cctx.strokeStyle = "#1b1206";
+      cctx.lineWidth = 0.7;
+      cctx.stroke();
+    }
+
+    cctx.restore();
   }
 
   function normalizeAngleDiff(target, current) {
