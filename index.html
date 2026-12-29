@@ -17,7 +17,7 @@
         <div class="stat-chip"><span class="stat-label">PRESSURE</span><span class="stat-value" id="hud-pressure">100 PSI</span></div>
         <div class="stat-chip"><span class="stat-label">TRACE</span><span class="stat-value" id="hud-progress">0%</span></div>
       </div>
-      <div class="status-pill" id="status-readout">PHASE 15 &bull; LEVEL 1</div>
+      <div class="status-pill" id="status-readout">PHASE 16 &bull; VICTORY &amp; LEVEL 2</div>
     </header>
     <aside class="instructions-card" id="instructions-card" aria-label="How to trace the blueprint">
       <div class="instructions-header">
@@ -52,6 +52,18 @@
       />
       <button type="button" class="scale-btn" id="scale-inc" aria-label="Increase scale">+</button>
       <span class="scale-value" id="scale-value">2.0&times;</span>
+    </div>
+    <div class="victory-overlay hidden" id="victory-overlay" role="dialog" aria-modal="true" aria-label="Level complete">
+      <div class="victory-card">
+        <div class="victory-badge" id="victory-badge">LEVEL 2 UNLOCKED</div>
+        <h2 class="victory-title" id="victory-title">LEVEL 1 COMPLETE!</h2>
+        <div class="victory-summary">
+          <div class="summary-row"><span>Waypoint Score</span><strong id="sum-trace">400</strong></div>
+          <div class="summary-row"><span>Pressure Bonus</span><strong id="sum-bonus">+150</strong></div>
+          <div class="summary-row total"><span>Total Score</span><strong id="sum-total">550</strong></div>
+        </div>
+        <button type="button" class="victory-btn" id="victory-next-btn">START LEVEL 2</button>
+      </div>
     </div>
     <footer class="hud hud-bottom">
       <span id="coords-readout">X: 0 &nbsp; Y: 0</span>

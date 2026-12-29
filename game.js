@@ -17,6 +17,13 @@
   const hudPressureEl = document.getElementById("hud-pressure");
   const hudProgressEl = document.getElementById("hud-progress");
   const levelTitleEl = document.getElementById("level-title");
+  const victoryOverlayEl = document.getElementById("victory-overlay");
+  const victoryBadgeEl = document.getElementById("victory-badge");
+  const victoryTitleEl = document.getElementById("victory-title");
+  const sumTraceEl = document.getElementById("sum-trace");
+  const sumBonusEl = document.getElementById("sum-bonus");
+  const sumTotalEl = document.getElementById("sum-total");
+  const victoryNextBtn = document.getElementById("victory-next-btn");
 
   // Offscreen cache for the static antique cartographer table + sea chart
   const chartCache = document.createElement("canvas");
@@ -65,7 +72,69 @@
     },
     level: 1,
     score: 0,
+    particles: [],
   };
+
+  function spawnVictoryBurst(cx, cy) {
+    state.particles = [];
+    const colors = ["#f2d68a", "#d9a441", "#57c7d4", "#5ee89c", "#fff4da"];
+    for (let i = 0; i < 48; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 90 + Math.random() * 220;
+      state.particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 1.4 + Math.random() * 0.8,
+        maxLife: 2.2,
+        r: 2.5 + Math.random() * 3.5,
+        color: colors[i % colors.length],
+      });
+    }
+  }
+
+  function updateAndDrawParticles(dt) {
+    if (!state.particles.length) return;
+    ctx.save();
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 120 * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function showVictoryOverlay(completedLevel, tracePts, bonusPts) {
+    victoryTitleEl.textContent = `LEVEL ${completedLevel} COMPLETE!`;
+    victoryBadgeEl.textContent = `LEVEL ${completedLevel + 1} UNLOCKED`;
+    sumTraceEl.textContent = String(tracePts);
+    sumBonusEl.textContent = `+${bonusPts}`;
+    sumTotalEl.textContent = String(state.score);
+    victoryNextBtn.textContent = `START LEVEL ${completedLevel + 1}`;
+    victoryOverlayEl.classList.remove("hidden");
+  }
+
+  victoryNextBtn.addEventListener("click", () => {
+    victoryOverlayEl.classList.add("hidden");
+    state.trail.length = 0;
+    state.pressure.value = 100;
+    state.pressure.display = 100;
+    state.pressure.depleted = false;
+    buildTraceWaypoints();
+    updateHUDStats();
+  });
 
   function updateHUDStats() {
     const total = state.trace.waypoints.length || 1;
@@ -221,9 +290,13 @@
       state.score += 100 * state.level;
       if (state.trace.visitedCount >= state.trace.waypoints.length) {
         state.trace.completed = true;
+        const completedLevel = state.level;
+        const tracePts = state.trace.waypoints.length * 100 * completedLevel;
         const pressureBonus = Math.round(state.pressure.value * 2);
         state.score += pressureBonus;
         state.level += 1;
+        spawnVictoryBurst(state.width * 0.5, state.height * 0.5);
+        showVictoryOverlay(completedLevel, tracePts, pressureBonus);
       }
       updateTraceHUD();
       updateHUDStats();
@@ -2112,12 +2185,14 @@
     drawEnlargedBlueprintLive(state.chartRect);
     drawPressureGauge(cx, state.height - 92);
     drawFeedbackBanner();
+    updateAndDrawParticles(state.lastDt || 0.016);
   }
 
   function loop(timestamp) {
     if (!state.lastFrame) state.lastFrame = timestamp;
     const dt = Math.min((timestamp - state.lastFrame) / 1000, 0.05);
     state.lastFrame = timestamp;
+    state.lastDt = dt;
     state.time += dt;
 
     updateKeyboardControls(dt);
