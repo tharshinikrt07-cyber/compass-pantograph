@@ -904,42 +904,170 @@
     return { jx, jy, ex, ey };
   }
 
-  function drawArm(x1, y1, x2, y2, color) {
+  function drawArm(x1, y1, x2, y2, width = 12, tone = "brass") {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const angle = Math.atan2(dy, dx);
+    const halfW = width * 0.5;
+
     ctx.save();
-    // Soft shadow on parchment
-    ctx.strokeStyle = "rgba(24, 15, 8, 0.28)";
-    ctx.lineWidth = 6;
-    ctx.lineCap = "round";
+    ctx.translate(x1, y1);
+    ctx.rotate(angle);
+
+    // Cast shadow on parchment
+    ctx.save();
+    ctx.translate(3, 5);
+    ctx.fillStyle = "rgba(18, 10, 4, 0.28)";
     ctx.beginPath();
-    ctx.moveTo(x1 + 2, y1 + 4);
-    ctx.lineTo(x2 + 2, y2 + 4);
+    ctx.roundRect(-halfW, -halfW, len + width, width, halfW);
+    ctx.fill();
+    ctx.restore();
+
+    // Brushed metallic bar gradient
+    const grad = ctx.createLinearGradient(0, -halfW, 0, halfW);
+    if (tone === "steel") {
+      grad.addColorStop(0, "#cfd8e2");
+      grad.addColorStop(0.32, "#8f9dad");
+      grad.addColorStop(0.68, "#5f6c7b");
+      grad.addColorStop(1, "#3d4652");
+    } else {
+      grad.addColorStop(0, "#f5dc95");
+      grad.addColorStop(0.3, "#c99636");
+      grad.addColorStop(0.68, "#9c6c20");
+      grad.addColorStop(1, "#664310");
+    }
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(-halfW, -halfW, len + width, width, halfW);
+    ctx.fill();
+
+    // Crisp outer rim
+    ctx.strokeStyle = "rgba(32, 20, 8, 0.65)";
+    ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Brass arm bar
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
+    // Recessed center slot
+    if (len > 36) {
+      const slotPad = Math.max(14, halfW + 7);
+      const slotH = Math.max(2.4, width * 0.26);
+      ctx.fillStyle = "rgba(28, 18, 8, 0.42)";
+      ctx.beginPath();
+      ctx.roundRect(slotPad, -slotH * 0.5, len - slotPad * 2, slotH, slotH * 0.5);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 232, 175, 0.22)";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
 
-    ctx.strokeStyle = "rgba(56, 36, 12, 0.5)";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
+    // Subtle engraved ruler ticks along top edge
+    if (len > 48 && width >= 10) {
+      ctx.strokeStyle = "rgba(42, 26, 10, 0.42)";
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      for (let tx = 20; tx < len - 18; tx += 10) {
+        const th = tx % 20 === 0 ? 3.2 : 1.8;
+        ctx.moveTo(tx, -halfW + 1);
+        ctx.lineTo(tx, -halfW + 1 + th);
+      }
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
-  function drawJoint(x, y, r, fill) {
+  function drawJoint(x, y, r, style = "pivot") {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Subtle drop shadow
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = "#2b1c0e";
+    ctx.arc(1.5, 2.5, r + 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(18, 10, 4, 0.3)";
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = fill;
+
+    // Outer brass washer
+    const washerGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 0.5, 0, 0, r);
+    washerGrad.addColorStop(0, "#fae4a4");
+    washerGrad.addColorStop(0.6, "#b8842a");
+    washerGrad.addColorStop(1, "#5c3b10");
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = washerGrad;
+    ctx.fill();
+    ctx.strokeStyle = "#261608";
+    ctx.lineWidth = 1.1;
     ctx.stroke();
+
+    // Inner steel bearing collar
+    const innerR = r * 0.62;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+    ctx.fillStyle = style === "stylus" ? "#8a2f20" : "#3a4552";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(18, 10, 4, 0.7)";
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    // Slotted brass screw head
+    const screwR = r * 0.36;
+    ctx.beginPath();
+    ctx.arc(0, 0, screwR, 0, Math.PI * 2);
+    ctx.fillStyle = style === "stylus" ? "#f2d282" : "#cfd8e2";
+    ctx.fill();
+
+    if (style !== "stylus") {
+      ctx.strokeStyle = "rgba(28, 18, 10, 0.75)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-screwR * 0.75, -screwR * 0.35);
+      ctx.lineTo(screwR * 0.75, screwR * 0.35);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawAnchorBase(ax, ay, r) {
+    ctx.save();
+    ctx.translate(ax, ay);
+
+    // Shadow
+    ctx.beginPath();
+    ctx.arc(2, 5, r + 2, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(18, 10, 4, 0.42)";
+    ctx.fill();
+
+    // Cast brass base plate
+    const baseGrad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
+    baseGrad.addColorStop(0, "#e8c46c");
+    baseGrad.addColorStop(0.55, "#8f6220");
+    baseGrad.addColorStop(1, "#4a2e0b");
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = baseGrad;
+    ctx.fill();
+    ctx.strokeStyle = "#1f1206";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // 4 mounting bolts around perimeter
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      const bx = Math.cos(a) * (r * 0.72);
+      const by = Math.sin(a) * (r * 0.72);
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#cfd8e2";
+      ctx.fill();
+      ctx.strokeStyle = "#1f1206";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   function drawPantograph(cx, cy, radius) {
@@ -951,20 +1079,35 @@
       targetY = cy + Math.sin(state.time * 1.1) * radius * 0.35;
     }
 
-    const anchorX = cx - radius * 0.78;
-    const anchorY = cy + radius * 0.58;
-    const l1 = radius * 0.92;
-    const l2 = radius * 0.92;
+    // Fixed anchor pivot on the lower-left of the chart
+    const anchorX = cx - radius * 1.02;
+    const anchorY = cy + radius * 0.54;
+    const l1 = radius * 1.05;
+    const l2 = radius * 1.05;
 
+    // Solve primary 2-link IK (A -> B -> D)
     const arm = solveTwoLinkIK(anchorX, anchorY, targetX, targetY, l1, l2, -1);
+    const bx = arm.jx;
+    const by = arm.jy;
+    const dx = arm.ex;
+    const dy = arm.ey;
 
-    // Record stylus ink trail
-    state.trail.push({ x: arm.ex, y: arm.ey });
-    if (state.trail.length > 90) {
+    // Parallelogram linkage joints
+    const ratio = 0.52;
+    const px = anchorX + (bx - anchorX) * ratio;
+    const py = anchorY + (by - anchorY) * ratio;
+    const ex = bx + (dx - bx) * ratio;
+    const ey = by + (dy - by) * ratio;
+    const qx = px + (ex - bx);
+    const qy = py + (ey - by);
+
+    // Record stylus ink trail at D
+    state.trail.push({ x: dx, y: dy });
+    if (state.trail.length > 110) {
       state.trail.shift();
     }
 
-    // Draw sepia/ink stylus trail
+    // Draw sepia/crimson ink stylus trail
     if (state.trail.length > 1) {
       ctx.save();
       ctx.beginPath();
@@ -972,7 +1115,7 @@
       for (let i = 1; i < state.trail.length; i++) {
         ctx.lineTo(state.trail[i].x, state.trail[i].y);
       }
-      ctx.strokeStyle = "rgba(130, 56, 36, 0.45)";
+      ctx.strokeStyle = "rgba(138, 47, 32, 0.46)";
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
@@ -980,20 +1123,24 @@
       ctx.restore();
     }
 
-    const midX = (anchorX + arm.jx) * 0.5;
-    const midY = (anchorY + arm.jy) * 0.5;
-    const mid2X = (arm.jx + arm.ex) * 0.5;
-    const mid2Y = (arm.jy + arm.ey) * 0.5;
+    // Weighted brass anchor base
+    drawAnchorBase(anchorX, anchorY, 20);
 
-    drawArm(anchorX, anchorY, arm.jx, arm.jy, "#c79232");
-    drawArm(arm.jx, arm.jy, arm.ex, arm.ey, "#d9a441");
-    drawArm(midX, midY, mid2X, mid2Y, "rgba(184, 134, 48, 0.78)");
+    // Secondary steel parallelogram linkage arms (underneath primary bars)
+    drawArm(px, py, qx, qy, 9, "steel");
+    drawArm(ex, ey, qx, qy, 9, "steel");
 
-    drawJoint(anchorX, anchorY, 7, "#e8c26a");
-    drawJoint(arm.jx, arm.jy, 6, "#e8c26a");
-    drawJoint(midX, midY, 4, "#b8904a");
-    drawJoint(mid2X, mid2Y, 4, "#b8904a");
-    drawJoint(arm.ex, arm.ey, 6, "#8a3c28");
+    // Primary brass pantograph arms
+    drawArm(anchorX, anchorY, bx, by, 13, "brass");
+    drawArm(bx, by, dx, dy, 12, "brass");
+
+    // Connected joints & pivot points
+    drawJoint(anchorX, anchorY, 9, "pivot");
+    drawJoint(px, py, 6, "pivot");
+    drawJoint(ex, ey, 6, "pivot");
+    drawJoint(qx, qy, 7, "pivot");
+    drawJoint(bx, by, 8.5, "pivot");
+    drawJoint(dx, dy, 7.5, "stylus");
   }
 
   function render() {
