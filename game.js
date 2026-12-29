@@ -47,9 +47,10 @@
       completed: false,
     },
     pressure: {
-      value: 22,
-      display: 22,
+      value: 100,
+      display: 100,
       zone: "SAFE",
+      depleted: false,
       prevStylus: null,
     },
   };
@@ -296,8 +297,9 @@
 
     if (state.keyboardActive) {
       const pad = 42;
-      state.pointer.x = Math.min(state.width - pad, Math.max(pad, state.pointer.x + state.stylusVel.x * dt));
-      state.pointer.y = Math.min(state.height - pad, Math.max(pad, state.pointer.y + state.stylusVel.y * dt));
+      const moveFactor = state.pressure.depleted ? 0.2 : 1;
+      state.pointer.x = Math.min(state.width - pad, Math.max(pad, state.pointer.x + state.stylusVel.x * dt * moveFactor));
+      state.pointer.y = Math.min(state.height - pad, Math.max(pad, state.pointer.y + state.stylusVel.y * dt * moveFactor));
       updateCoordsReadout();
     }
 
@@ -1833,17 +1835,20 @@
     }
     state.pressure.prevStylus = { x: px, y: py };
 
-    // Pressure rises with stylus speed & high scale ratio; vents with Space or stillness
-    const venting = state.keys.has(" ");
-    const scaleFactor = 0.65 + state.scaleRatio * 0.25;
-    const build = Math.min(48, speed * 0.075 * scaleFactor);
-    const cool = venting ? 58 : 22;
+    // Pantograph movement consumes pressure; pausing or holding Space recharges it
+    const recharging = state.keys.has(" ");
+    const scaleFactor = 0.7 + state.scaleRatio * 0.28;
+    const consume = state.pointer.active ? Math.min(34, speed * 0.055 * scaleFactor) : 0;
+    const regen = recharging ? 46 : speed < 18 ? 18 : 6;
 
-    state.pressure.value = Math.min(100, Math.max(0, state.pressure.value + (build - cool) * dt));
+    state.pressure.value = Math.min(100, Math.max(0, state.pressure.value + (regen - consume) * dt));
     state.pressure.display += (state.pressure.value - state.pressure.display) * Math.min(1, dt * 10);
 
-    if (state.pressure.display >= 80) state.pressure.zone = "CRITICAL";
-    else if (state.pressure.display >= 55) state.pressure.zone = "WARNING";
+    if (state.pressure.value <= 0.5) state.pressure.depleted = true;
+    else if (state.pressure.value >= 18) state.pressure.depleted = false;
+
+    if (state.pressure.display <= 22) state.pressure.zone = "CRITICAL";
+    else if (state.pressure.display <= 48) state.pressure.zone = "WARNING";
     else state.pressure.zone = "SAFE";
   }
 
@@ -1954,6 +1959,16 @@
     ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = "#e8f1f8";
     ctx.fillText(`${Math.round(val)} PSI`, 0, -r * 0.14);
+
+    if (state.pressure.zone !== "SAFE") {
+      ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = zoneColor;
+      ctx.fillText(
+        state.pressure.depleted ? "DEPLETED \u2022 HOLD SPACE" : "HOLD SPACE TO RECHARGE",
+        0,
+        24
+      );
+    }
 
     ctx.restore();
   }
