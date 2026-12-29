@@ -33,6 +33,10 @@
     },
     scaleRatio: 2.0,
     targetScaleRatio: 2.0,
+    keys: new Set(),
+    keyboardActive: false,
+    manualCompassOffset: 0,
+    stylusVel: { x: 0, y: 0 },
   };
 
   function setTargetScale(val) {
@@ -83,16 +87,94 @@
     }
   }
 
+  function updateCoordsReadout() {
+    const dx = Math.round(state.pointer.x - state.width * 0.5);
+    const dy = Math.round(state.height * 0.5 - state.pointer.y);
+    const deg = ((Math.round((Math.atan2(state.pointer.x - state.width * 0.5, state.height * 0.5 - state.pointer.y) * 180) / Math.PI) % 360) + 360) % 360;
+    coordsReadout.textContent = `X: ${dx} \u00A0 Y: ${dy} \u00A0 HDG: ${String(deg).padStart(3, "0")}\u00B0`;
+  }
+
   function updatePointer(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     state.pointer.x = clientX - rect.left;
     state.pointer.y = clientY - rect.top;
     state.pointer.active = true;
+    state.keyboardActive = false;
+    updateCoordsReadout();
+  }
 
-    const dx = Math.round(state.pointer.x - state.width * 0.5);
-    const dy = Math.round(state.height * 0.5 - state.pointer.y);
-    const deg = ((Math.round((Math.atan2(state.pointer.x - state.width * 0.5, state.height * 0.5 - state.pointer.y) * 180) / Math.PI) % 360) + 360) % 360;
-    coordsReadout.textContent = `X: ${dx} \u00A0 Y: ${dy} \u00A0 HDG: ${String(deg).padStart(3, "0")}\u00B0`;
+  window.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+      e.preventDefault();
+    }
+    state.keys.add(key);
+
+    if (key === "c") {
+      state.trail.length = 0;
+    } else if (key === "r") {
+      state.pointer.x = state.width * 0.5;
+      state.pointer.y = state.height * 0.5;
+      state.stylusVel.x = 0;
+      state.stylusVel.y = 0;
+      state.manualCompassOffset = 0;
+      state.keyboardActive = false;
+      state.pointer.active = false;
+      setTargetScale(2.0);
+      state.trail.length = 0;
+    } else if (key === "=" || key === "+") {
+      setTargetScale(state.targetScaleRatio + 0.15);
+    } else if (key === "-" || key === "_") {
+      setTargetScale(state.targetScaleRatio - 0.15);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    state.keys.delete(e.key.toLowerCase());
+  });
+
+  window.addEventListener("blur", () => {
+    state.keys.clear();
+  });
+
+  function updateKeyboardControls(dt) {
+    let ix = 0;
+    let iy = 0;
+    if (state.keys.has("arrowleft") || state.keys.has("a")) ix -= 1;
+    if (state.keys.has("arrowright") || state.keys.has("d")) ix += 1;
+    if (state.keys.has("arrowup") || state.keys.has("w")) iy -= 1;
+    if (state.keys.has("arrowdown") || state.keys.has("s")) iy += 1;
+
+    if (ix !== 0 || iy !== 0) {
+      const len = Math.hypot(ix, iy);
+      ix /= len;
+      iy /= len;
+      state.keyboardActive = true;
+      state.pointer.active = true;
+    }
+
+    const accel = 1400;
+    const drag = 7.5;
+    state.stylusVel.x += ix * accel * dt;
+    state.stylusVel.y += iy * accel * dt;
+    state.stylusVel.x *= Math.exp(-drag * dt);
+    state.stylusVel.y *= Math.exp(-drag * dt);
+
+    if (state.keyboardActive) {
+      const pad = 42;
+      state.pointer.x = Math.min(state.width - pad, Math.max(pad, state.pointer.x + state.stylusVel.x * dt));
+      state.pointer.y = Math.min(state.height - pad, Math.max(pad, state.pointer.y + state.stylusVel.y * dt));
+      updateCoordsReadout();
+    }
+
+    // Smooth Q/E or [/] manual azimuth rotation
+    const rotSpeed = 2.1;
+    if (state.keys.has("q") || state.keys.has("[")) {
+      state.manualCompassOffset -= rotSpeed * dt;
+    }
+    if (state.keys.has("e") || state.keys.has("]")) {
+      state.manualCompassOffset += rotSpeed * dt;
+    }
   }
 
   window.addEventListener("resize", resize);
@@ -1025,11 +1107,15 @@
     const cy = state.height * 0.5;
 
     if (state.pointer.active) {
-      state.compass.targetAngle = Math.atan2(state.pointer.y - cy, state.pointer.x - cx);
+      state.compass.targetAngle =
+        Math.atan2(state.pointer.y - cy, state.pointer.x - cx) + state.manualCompassOffset;
     } else {
       // Gentle magnetic drift around North when idle
       state.compass.targetAngle =
-        -Math.PI / 2 + Math.sin(state.time * 0.65) * 0.22 + Math.sin(state.time * 1.4) * 0.05;
+        -Math.PI / 2 +
+        Math.sin(state.time * 0.65) * 0.22 +
+        Math.sin(state.time * 1.4) * 0.05 +
+        state.manualCompassOffset;
     }
 
     // Spring-damped magnetic needle physics for smooth rotation & settle
@@ -1587,6 +1673,7 @@
     state.lastFrame = timestamp;
     state.time += dt;
 
+    updateKeyboardControls(dt);
     state.scaleRatio += (state.targetScaleRatio - state.scaleRatio) * Math.min(1, dt * 10);
     updateCompass(dt);
     render();
