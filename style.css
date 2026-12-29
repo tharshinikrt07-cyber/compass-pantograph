@@ -336,6 +336,20 @@ body {
   transform: scale(0.97);
 }
 
+.gameover-card {
+  border-color: #e04a3a;
+}
+
+.gameover-badge {
+  background: linear-gradient(90deg, #ff7b6b, #c93224);
+  color: #fff6e5;
+}
+
+.gameover-btn {
+  background: linear-gradient(90deg, #d63e2f, #ff6b5c);
+  color: #fff6e5;
+}
+
 .scale-control {
   position: absolute;
   left: 50%;
@@ -554,6 +568,20 @@ body {
 
 .victory-btn:active {
   transform: scale(0.97);
+}
+
+.gameover-card {
+  border-color: #e04a3a;
+}
+
+.gameover-badge {
+  background: linear-gradient(90deg, #ff7b6b, #c93224);
+  color: #fff6e5;
+}
+
+.gameover-btn {
+  background: linear-gradient(90deg, #d63e2f, #ff6b5c);
+  color: #fff6e5;
 }
 
 .scale-control {

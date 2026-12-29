@@ -17,7 +17,7 @@
         <div class="stat-chip"><span class="stat-label">PRESSURE</span><span class="stat-value" id="hud-pressure">100 PSI</span></div>
         <div class="stat-chip"><span class="stat-label">TRACE</span><span class="stat-value" id="hud-progress">0%</span></div>
       </div>
-      <div class="status-pill" id="status-readout">PHASE 18 &bull; LEVEL 2</div>
+      <div class="status-pill" id="status-readout">PHASE 19 &bull; VICTORY &amp; GAME OVER</div>
     </header>
     <aside class="instructions-card" id="instructions-card" aria-label="How to trace the blueprint">
       <div class="instructions-header">
@@ -63,6 +63,18 @@
           <div class="summary-row total"><span>Total Score</span><strong id="sum-total">550</strong></div>
         </div>
         <button type="button" class="victory-btn" id="victory-next-btn">START LEVEL 2</button>
+      </div>
+    </div>
+    <div class="victory-overlay hidden" id="gameover-overlay" role="dialog" aria-modal="true" aria-label="Game over">
+      <div class="victory-card gameover-card">
+        <div class="victory-badge gameover-badge">CRITICAL PRESSURE FAILURE</div>
+        <h2 class="victory-title">GAME OVER</h2>
+        <div class="victory-summary">
+          <div class="summary-row"><span>Level Reached</span><strong id="go-level">1</strong></div>
+          <div class="summary-row"><span>Trace Progress</span><strong id="go-progress">0%</strong></div>
+          <div class="summary-row total"><span>Final Score</span><strong id="go-score">0</strong></div>
+        </div>
+        <button type="button" class="victory-btn gameover-btn" id="gameover-restart-btn">INSTANT RESTART</button>
       </div>
     </div>
     <footer class="hud hud-bottom">

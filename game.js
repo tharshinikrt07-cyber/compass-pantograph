@@ -24,6 +24,11 @@
   const sumBonusEl = document.getElementById("sum-bonus");
   const sumTotalEl = document.getElementById("sum-total");
   const victoryNextBtn = document.getElementById("victory-next-btn");
+  const gameoverOverlayEl = document.getElementById("gameover-overlay");
+  const goLevelEl = document.getElementById("go-level");
+  const goProgressEl = document.getElementById("go-progress");
+  const goScoreEl = document.getElementById("go-score");
+  const gameoverRestartBtn = document.getElementById("gameover-restart-btn");
 
   // Offscreen cache for the static antique cartographer table + sea chart
   const chartCache = document.createElement("canvas");
@@ -75,7 +80,46 @@
     particles: [],
     storms: [],
     declinationOffset: 0,
+    gameOver: false,
+    criticalTimer: 0,
   };
+
+  function triggerGameOver() {
+    if (state.gameOver) return;
+    state.gameOver = true;
+    const total = state.trace.waypoints.length || 1;
+    const pct = Math.round((state.trace.visitedCount / total) * 100);
+    goLevelEl.textContent = String(state.level);
+    goProgressEl.textContent = `${pct}%`;
+    goScoreEl.textContent = String(state.score);
+    gameoverOverlayEl.classList.remove("hidden");
+  }
+
+  function restartGame() {
+    state.gameOver = false;
+    state.criticalTimer = 0;
+    state.level = 1;
+    state.score = 0;
+    state.trail.length = 0;
+    state.pressure.value = 100;
+    state.pressure.display = 100;
+    state.pressure.depleted = false;
+    state.pressure.zone = "SAFE";
+    state.manualCompassOffset = 0;
+    state.declinationOffset = 0;
+    state.stylusVel.x = 0;
+    state.stylusVel.y = 0;
+    state.pointer.x = state.width * 0.5;
+    state.pointer.y = state.height * 0.5;
+    state.pointer.active = false;
+    victoryOverlayEl.classList.add("hidden");
+    gameoverOverlayEl.classList.add("hidden");
+    initStorms();
+    buildTraceWaypoints();
+    updateHUDStats();
+  }
+
+  gameoverRestartBtn.addEventListener("click", restartGame);
 
   function initStorms() {
     const base = [
@@ -2145,6 +2189,15 @@
     if (state.pressure.value <= 0.5) state.pressure.depleted = true;
     else if (state.pressure.value >= 18) state.pressure.depleted = false;
 
+    if (state.pressure.value <= 1) {
+      state.criticalTimer += dt;
+      if (state.criticalTimer >= 3.0) {
+        triggerGameOver();
+      }
+    } else {
+      state.criticalTimer = Math.max(0, state.criticalTimer - dt * 1.5);
+    }
+
     if (state.pressure.display <= 22) state.pressure.zone = "CRITICAL";
     else if (state.pressure.display <= 48) state.pressure.zone = "WARNING";
     else state.pressure.zone = "SAFE";
@@ -2294,14 +2347,16 @@
     state.lastDt = dt;
     state.time += dt;
 
-    updateKeyboardControls(dt);
-    state.scaleRatio += (state.targetScaleRatio - state.scaleRatio) * Math.min(1, dt * 10);
-    updateStorms(dt);
-    updateCompass(dt);
-    updatePressure(dt);
-    updateHUDStats();
-    if (state.feedback.timer > 0) {
-      state.feedback.timer = Math.max(0, state.feedback.timer - dt);
+    if (!state.gameOver) {
+      updateKeyboardControls(dt);
+      state.scaleRatio += (state.targetScaleRatio - state.scaleRatio) * Math.min(1, dt * 10);
+      updateStorms(dt);
+      updateCompass(dt);
+      updatePressure(dt);
+      updateHUDStats();
+      if (state.feedback.timer > 0) {
+        state.feedback.timer = Math.max(0, state.feedback.timer - dt);
+      }
     }
     render();
     requestAnimationFrame(loop);
