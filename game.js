@@ -87,6 +87,7 @@
   function triggerGameOver() {
     if (state.gameOver) return;
     state.gameOver = true;
+    playSfx("gameover");
     const total = state.trace.waypoints.length || 1;
     const pct = Math.round((state.trace.visitedCount / total) * 100);
     goLevelEl.textContent = String(state.level);
@@ -284,10 +285,63 @@
   }
 
   function triggerErrorFeedback(message, type = "error") {
+    if (state.gameOver || state.trace.completed) return;
+    if (state.feedback.timer <= 0.4) {
+      playSfx("error");
+    }
     state.feedback.message = message;
     state.feedback.type = type;
     state.feedback.timer = 1.6;
   }
+
+  // Lightweight Web Audio API synthesizer (no external files)
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, dur, type = "sine", vol = 0.06, delay = 0) {
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+
+  function playSfx(kind, step = 0) {
+    ensureAudio();
+    if (!audioCtx) return;
+    if (kind === "waypoint") {
+      playTone(440 + step * 55, 0.16, "triangle", 0.07);
+    } else if (kind === "error") {
+      playTone(150, 0.14, "sawtooth", 0.03);
+    } else if (kind === "victory") {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        playTone(f, 0.32, "triangle", 0.065, i * 0.08);
+      });
+    } else if (kind === "gameover") {
+      [330, 261.63, 196].forEach((f, i) => {
+        playTone(f, 0.35, "sawtooth", 0.04, i * 0.12);
+      });
+    }
+  }
+
+  window.addEventListener("pointerdown", ensureAudio, { once: true });
+  window.addEventListener("keydown", ensureAudio, { once: true });
 
   function pointToSegmentDist(px, py, x1, y1, x2, y2) {
     const dx = x2 - x1;
@@ -434,8 +488,11 @@
         const pressureBonus = Math.round(state.pressure.value * 2);
         state.score += pressureBonus;
         state.level += 1;
+        playSfx("victory");
         spawnVictoryBurst(state.width * 0.5, state.height * 0.5);
         showVictoryOverlay(completedLevel, tracePts, pressureBonus);
+      } else {
+        playSfx("waypoint", state.trace.visitedCount);
       }
       updateTraceHUD();
       updateHUDStats();
