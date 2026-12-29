@@ -22,6 +22,11 @@
     },
     trail: [],
     chartRect: { x: 0, y: 0, w: 0, h: 0 },
+    compass: {
+      angle: -Math.PI / 2,
+      velocity: 0,
+      targetAngle: -Math.PI / 2,
+    },
   };
 
   function resize() {
@@ -63,7 +68,8 @@
 
     const dx = Math.round(state.pointer.x - state.width * 0.5);
     const dy = Math.round(state.height * 0.5 - state.pointer.y);
-    coordsReadout.textContent = `X: ${dx} \u00A0 Y: ${dy}`;
+    const deg = ((Math.round((Math.atan2(state.pointer.x - state.width * 0.5, state.height * 0.5 - state.pointer.y) * 180) / Math.PI) % 360) + 360) % 360;
+    coordsReadout.textContent = `X: ${dx} \u00A0 Y: ${dy} \u00A0 HDG: ${String(deg).padStart(3, "0")}\u00B0`;
   }
 
   window.addEventListener("resize", resize);
@@ -580,49 +586,298 @@
     drawChartBorder(rect);
   }
 
-  function drawAnimatedCompassOverlay(cx, cy, radius) {
+  function normalizeAngleDiff(target, current) {
+    let diff = (target - current) % (Math.PI * 2);
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return diff;
+  }
+
+  function updateCompass(dt) {
+    const cx = state.width * 0.5;
+    const cy = state.height * 0.5;
+
+    if (state.pointer.active) {
+      state.compass.targetAngle = Math.atan2(state.pointer.y - cy, state.pointer.x - cx);
+    } else {
+      // Gentle magnetic drift around North when idle
+      state.compass.targetAngle =
+        -Math.PI / 2 + Math.sin(state.time * 0.65) * 0.22 + Math.sin(state.time * 1.4) * 0.05;
+    }
+
+    // Spring-damped magnetic needle physics for smooth rotation & settle
+    const diff = normalizeAngleDiff(state.compass.targetAngle, state.compass.angle);
+    const stiffness = 18;
+    const damping = 5.6;
+    const accel = diff * stiffness - state.compass.velocity * damping;
+    state.compass.velocity += accel * dt;
+    state.compass.angle += state.compass.velocity * dt;
+  }
+
+  function drawAzimuthCompass(cx, cy, radius) {
+    const bezelOuter = radius * 1.04;
+    const dialR = radius * 0.92;
+
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Outer brass degree ring
-    ctx.strokeStyle = "rgba(92, 62, 24, 0.42)";
-    ctx.lineWidth = 1.5;
+    // Cast shadow on chart parchment
+    ctx.save();
+    ctx.shadowColor = "rgba(18, 10, 4, 0.42)";
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetX = 4;
+    ctx.shadowOffsetY = 8;
     ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.arc(0, 0, bezelOuter, 0, Math.PI * 2);
+    ctx.fillStyle = "#3a2612";
+    ctx.fill();
+    ctx.restore();
+
+    // Brushed brass outer bezel
+    const bezelGrad = ctx.createLinearGradient(-bezelOuter, -bezelOuter, bezelOuter, bezelOuter);
+    bezelGrad.addColorStop(0, "#f2d68a");
+    bezelGrad.addColorStop(0.28, "#b8842e");
+    bezelGrad.addColorStop(0.55, "#e6c36c");
+    bezelGrad.addColorStop(0.82, "#7d5318");
+    bezelGrad.addColorStop(1, "#c79438");
+    ctx.beginPath();
+    ctx.arc(0, 0, bezelOuter, 0, Math.PI * 2);
+    ctx.fillStyle = bezelGrad;
+    ctx.fill();
+
+    // Outer engraved bezel rim
+    ctx.strokeStyle = "rgba(38, 22, 8, 0.72)";
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(92, 62, 24, 0.22)";
-    ctx.lineWidth = 1;
+    // Inner recessed ring
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.84, 0, Math.PI * 2);
+    ctx.arc(0, 0, dialR + 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#2b1b0c";
+    ctx.fill();
+
+    // Ivory parchment azimuth dial face
+    const dialGrad = ctx.createRadialGradient(-dialR * 0.2, -dialR * 0.2, dialR * 0.08, 0, 0, dialR);
+    dialGrad.addColorStop(0, "#f7eed6");
+    dialGrad.addColorStop(0.75, "#e9d9b4");
+    dialGrad.addColorStop(1, "#cbb382");
+    ctx.beginPath();
+    ctx.arc(0, 0, dialR, 0, Math.PI * 2);
+    ctx.fillStyle = dialGrad;
+    ctx.fill();
+
+    // Concentric guide rings
+    ctx.strokeStyle = "rgba(58, 40, 20, 0.55)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.arc(0, 0, dialR * 0.96, 0, Math.PI * 2);
     ctx.stroke();
 
-    for (let i = 0; i < 36; i++) {
-      const angle = (i * Math.PI) / 18;
-      const isCardinal = i % 9 === 0;
-      const inner = isCardinal ? radius * 0.87 : i % 3 === 0 ? radius * 0.91 : radius * 0.94;
-      ctx.strokeStyle = isCardinal
-        ? "rgba(128, 86, 26, 0.82)"
-        : "rgba(62, 46, 28, 0.34)";
-      ctx.lineWidth = isCardinal ? 2 : 1;
+    ctx.strokeStyle = "rgba(58, 40, 20, 0.35)";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(0, 0, dialR * 0.82, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, dialR * 0.64, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Full 360° degree ticks & azimuth numerals
+    for (let d = 0; d < 360; d += 2) {
+      const a = ((d - 90) * Math.PI) / 180;
+      const is30 = d % 30 === 0;
+      const is10 = d % 10 === 0;
+      const is5 = d % 5 === 0;
+      const outer = dialR * 0.96;
+      const inner = is30
+        ? dialR * 0.84
+        : is10
+        ? dialR * 0.87
+        : is5
+        ? dialR * 0.9
+        : dialR * 0.925;
+
+      ctx.strokeStyle = is30
+        ? "rgba(44, 28, 12, 0.9)"
+        : is10
+        ? "rgba(44, 28, 12, 0.65)"
+        : "rgba(58, 40, 20, 0.38)";
+      ctx.lineWidth = is30 ? 1.8 : is10 ? 1.2 : 0.8;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
-      ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+      ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+      ctx.stroke();
+
+      if (is30 && d % 90 !== 0) {
+        const tx = Math.cos(a) * (dialR * 0.74);
+        const ty = Math.sin(a) * (dialR * 0.74);
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.font = `600 ${Math.max(8, Math.round(dialR * 0.068))}px Georgia, "Times New Roman", serif`;
+        ctx.fillStyle = "rgba(44, 28, 12, 0.82)";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(d), 0, 0);
+        ctx.restore();
+      }
+    }
+
+    // Center 8-point mariner's star rose
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 - Math.PI / 2;
+      const isCard = i % 2 === 0;
+      const len = isCard ? dialR * 0.62 : dialR * 0.44;
+      const side = dialR * 0.11;
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a - 0.38) * side, Math.sin(a - 0.38) * side);
+      ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+      ctx.closePath();
+      ctx.fillStyle = isCard ? "#2f2114" : "#8f6524";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a + 0.38) * side, Math.sin(a + 0.38) * side);
+      ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+      ctx.closePath();
+      ctx.fillStyle = isCard ? "#f1e2be" : "#e3c992";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(44, 28, 12, 0.55)";
+      ctx.lineWidth = 0.7;
       ctx.stroke();
     }
 
-    // Gently rotating inner compass star
-    ctx.rotate(state.time * 0.06);
-    ctx.strokeStyle = "rgba(138, 96, 32, 0.28)";
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const angle = (i * Math.PI) / 4;
-      const len = i % 2 === 0 ? radius * 0.7 : radius * 0.36;
-      ctx.lineTo(Math.cos(angle) * len, Math.sin(angle) * len);
+    // Cardinal & intercardinal labels
+    const cardinals = [
+      { label: "N", angle: -Math.PI / 2, color: "#9c2d1f", size: 0.125 },
+      { label: "E", angle: 0, color: "#2c1e10", size: 0.1 },
+      { label: "S", angle: Math.PI / 2, color: "#2c1e10", size: 0.1 },
+      { label: "W", angle: Math.PI, color: "#2c1e10", size: 0.1 },
+    ];
+    for (const c of cardinals) {
+      const r = dialR * 0.73;
+      ctx.font = `700 ${Math.max(11, Math.round(dialR * c.size))}px Georgia, "Times New Roman", serif`;
+      ctx.fillStyle = c.color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(c.label, Math.cos(c.angle) * r, Math.sin(c.angle) * r);
     }
+
+    const inters = [
+      { label: "NE", angle: -Math.PI / 4 },
+      { label: "SE", angle: Math.PI / 4 },
+      { label: "SW", angle: (3 * Math.PI) / 4 },
+      { label: "NW", angle: (-3 * Math.PI) / 4 },
+    ];
+    ctx.font = `600 ${Math.max(8, Math.round(dialR * 0.058))}px Georgia, "Times New Roman", serif`;
+    ctx.fillStyle = "rgba(58, 40, 20, 0.72)";
+    for (const ic of inters) {
+      const r = dialR * 0.53;
+      ctx.fillText(ic.label, Math.cos(ic.angle) * r, Math.sin(ic.angle) * r);
+    }
+
+    // Fixed lubber line marker at top of bezel
+    ctx.beginPath();
+    ctx.moveTo(0, -dialR + 2);
+    ctx.lineTo(-5, -bezelOuter + 2);
+    ctx.lineTo(5, -bezelOuter + 2);
     ctx.closePath();
+    ctx.fillStyle = "#9c2d1f";
+    ctx.fill();
+
+    // Smoothly rotating magnetic needle
+    ctx.save();
+    ctx.rotate(state.compass.angle);
+
+    // Needle drop shadow
+    ctx.save();
+    ctx.translate(2, 4);
+    ctx.beginPath();
+    ctx.moveTo(dialR * 0.78, 0);
+    ctx.lineTo(0, -dialR * 0.068);
+    ctx.lineTo(-dialR * 0.58, 0);
+    ctx.lineTo(0, dialR * 0.068);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(24, 14, 6, 0.28)";
+    ctx.fill();
+    ctx.restore();
+
+    // North (crimson) half
+    ctx.beginPath();
+    ctx.moveTo(dialR * 0.78, 0);
+    ctx.lineTo(0, -dialR * 0.065);
+    ctx.lineTo(0, dialR * 0.065);
+    ctx.closePath();
+    const northGrad = ctx.createLinearGradient(0, -dialR * 0.065, 0, dialR * 0.065);
+    northGrad.addColorStop(0, "#c83b28");
+    northGrad.addColorStop(0.5, "#9c2618");
+    northGrad.addColorStop(1, "#6b170e");
+    ctx.fillStyle = northGrad;
+    ctx.fill();
+
+    // South (blued steel / silver) half
+    ctx.beginPath();
+    ctx.moveTo(-dialR * 0.58, 0);
+    ctx.lineTo(0, -dialR * 0.065);
+    ctx.lineTo(0, dialR * 0.065);
+    ctx.closePath();
+    const southGrad = ctx.createLinearGradient(0, -dialR * 0.065, 0, dialR * 0.065);
+    southGrad.addColorStop(0, "#64758a");
+    southGrad.addColorStop(0.5, "#313d4b");
+    southGrad.addColorStop(1, "#1e2732");
+    ctx.fillStyle = southGrad;
+    ctx.fill();
+
+    // Needle outline highlight
+    ctx.beginPath();
+    ctx.moveTo(dialR * 0.78, 0);
+    ctx.lineTo(0, -dialR * 0.065);
+    ctx.lineTo(-dialR * 0.58, 0);
+    ctx.lineTo(0, dialR * 0.065);
+    ctx.closePath();
+    ctx.strokeStyle = "rgba(24, 14, 6, 0.55)";
+    ctx.lineWidth = 1;
     ctx.stroke();
+
+    ctx.restore();
+
+    // Central brass pivot cap
+    const capR = Math.max(6, dialR * 0.058);
+    const capGrad = ctx.createRadialGradient(-capR * 0.3, -capR * 0.3, 1, 0, 0, capR);
+    capGrad.addColorStop(0, "#fff0bd");
+    capGrad.addColorStop(0.5, "#c99638");
+    capGrad.addColorStop(1, "#5c3d12");
+    ctx.beginPath();
+    ctx.arc(0, 0, capR, 0, Math.PI * 2);
+    ctx.fillStyle = capGrad;
+    ctx.fill();
+    ctx.strokeStyle = "#2b1b0c";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Subtle glass dome specular reflection
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, dialR, 0, Math.PI * 2);
+    ctx.clip();
+    const glassGrad = ctx.createRadialGradient(
+      -dialR * 0.32,
+      -dialR * 0.36,
+      dialR * 0.05,
+      -dialR * 0.25,
+      -dialR * 0.3,
+      dialR * 0.85
+    );
+    glassGrad.addColorStop(0, "rgba(255, 255, 255, 0.24)");
+    glassGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.04)");
+    glassGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = glassGrad;
+    ctx.fillRect(-dialR, -dialR, dialR * 2, dialR * 2);
+    ctx.restore();
 
     ctx.restore();
   }
@@ -747,7 +1002,7 @@
     const radius = Math.min(state.width, state.height) * 0.31;
 
     ctx.drawImage(chartCache, 0, 0, state.width, state.height);
-    drawAnimatedCompassOverlay(cx, cy, radius);
+    drawAzimuthCompass(cx, cy, radius);
     drawPantograph(cx, cy, radius);
   }
 
@@ -757,6 +1012,7 @@
     state.lastFrame = timestamp;
     state.time += dt;
 
+    updateCompass(dt);
     render();
     requestAnimationFrame(loop);
   }
