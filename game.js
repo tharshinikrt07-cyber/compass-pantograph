@@ -46,6 +46,12 @@
       visitedCount: 0,
       completed: false,
     },
+    pressure: {
+      value: 22,
+      display: 22,
+      zone: "SAFE",
+      prevStylus: null,
+    },
   };
 
   function buildTraceWaypoints() {
@@ -1818,6 +1824,140 @@
     drawJoint(dx, dy, 7.5, "stylus");
   }
 
+  function updatePressure(dt) {
+    const px = state.pointer.x;
+    const py = state.pointer.y;
+    let speed = 0;
+    if (state.pressure.prevStylus) {
+      speed = Math.hypot(px - state.pressure.prevStylus.x, py - state.pressure.prevStylus.y) / Math.max(dt, 0.008);
+    }
+    state.pressure.prevStylus = { x: px, y: py };
+
+    // Pressure rises with stylus speed & high scale ratio; vents with Space or stillness
+    const venting = state.keys.has(" ");
+    const scaleFactor = 0.65 + state.scaleRatio * 0.25;
+    const build = Math.min(48, speed * 0.075 * scaleFactor);
+    const cool = venting ? 58 : 22;
+
+    state.pressure.value = Math.min(100, Math.max(0, state.pressure.value + (build - cool) * dt));
+    state.pressure.display += (state.pressure.value - state.pressure.display) * Math.min(1, dt * 10);
+
+    if (state.pressure.display >= 80) state.pressure.zone = "CRITICAL";
+    else if (state.pressure.display >= 55) state.pressure.zone = "WARNING";
+    else state.pressure.zone = "SAFE";
+  }
+
+  function drawPressureGauge(cx, bottomY) {
+    const r = Math.min(68, Math.max(52, state.width * 0.055));
+    const gy = bottomY - 12;
+    const val = Math.min(100, Math.max(0, state.pressure.display));
+    const pct = val / 100;
+
+    ctx.save();
+    ctx.translate(cx, gy);
+
+    // Shadow
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 10, Math.PI, 0, false);
+    ctx.lineTo(r + 10, 14);
+    ctx.lineTo(-(r + 10), 14);
+    ctx.closePath();
+    ctx.fillStyle = "#26180c";
+    ctx.fill();
+    ctx.restore();
+
+    // Brushed brass housing
+    const bezelGrad = ctx.createLinearGradient(-r, -r, r, 10);
+    bezelGrad.addColorStop(0, "#f2d68a");
+    bezelGrad.addColorStop(0.5, "#b8842e");
+    bezelGrad.addColorStop(1, "#6b4714");
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 10, Math.PI, 0, false);
+    ctx.lineTo(r + 10, 14);
+    ctx.lineTo(-(r + 10), 14);
+    ctx.closePath();
+    ctx.fillStyle = bezelGrad;
+    ctx.fill();
+    ctx.strokeStyle = "#1c1208";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Dial face
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 3, Math.PI, 0, false);
+    ctx.lineTo(r + 3, 10);
+    ctx.lineTo(-(r + 3), 10);
+    ctx.closePath();
+    ctx.fillStyle = "#141d26";
+    ctx.fill();
+
+    // Arc zones: SAFE (0-55%), WARNING (55-80%), CRITICAL (80-100%)
+    const arcR = r - 6;
+    const lw = 9;
+    ctx.lineWidth = lw;
+    ctx.lineCap = "butt";
+
+    ctx.strokeStyle = "#2ecc71";
+    ctx.beginPath();
+    ctx.arc(0, 0, arcR, Math.PI, Math.PI + Math.PI * 0.55, false);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#f1a92a";
+    ctx.beginPath();
+    ctx.arc(0, 0, arcR, Math.PI + Math.PI * 0.55, Math.PI + Math.PI * 0.8, false);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#e04a3a";
+    ctx.beginPath();
+    ctx.arc(0, 0, arcR, Math.PI + Math.PI * 0.8, Math.PI * 2, false);
+    ctx.stroke();
+
+    // Needle
+    const angle = Math.PI + pct * Math.PI;
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.strokeStyle = "#f5e6c8";
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.lineTo(arcR - 2, 0);
+    ctx.stroke();
+    ctx.restore();
+
+    // Center hub
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#d9a441";
+    ctx.fill();
+    ctx.strokeStyle = "#1a110b";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Zone & PSI readout
+    const zoneColor =
+      state.pressure.zone === "CRITICAL"
+        ? "#ff6b5c"
+        : state.pressure.zone === "WARNING"
+        ? "#ffc14a"
+        : "#5ee89c";
+
+    ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = zoneColor;
+    ctx.textAlign = "center";
+    ctx.fillText(state.pressure.zone, 0, -r * 0.34);
+
+    ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = "#e8f1f8";
+    ctx.fillText(`${Math.round(val)} PSI`, 0, -r * 0.14);
+
+    ctx.restore();
+  }
+
   function render() {
     const cx = state.width * 0.5;
     const cy = state.height * 0.5;
@@ -1828,6 +1968,7 @@
     drawTraceTargetOnChart();
     drawPantograph(cx, cy, radius);
     drawEnlargedBlueprintLive(state.chartRect);
+    drawPressureGauge(cx, state.height - 92);
   }
 
   function loop(timestamp) {
@@ -1839,6 +1980,7 @@
     updateKeyboardControls(dt);
     state.scaleRatio += (state.targetScaleRatio - state.scaleRatio) * Math.min(1, dt * 10);
     updateCompass(dt);
+    updatePressure(dt);
     render();
     requestAnimationFrame(loop);
   }
