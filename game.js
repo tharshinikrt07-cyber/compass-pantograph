@@ -1587,16 +1587,26 @@
     let targetX = state.pointer.x;
     let targetY = state.pointer.y;
 
+    // Compass needle tip coordinates for synchronized mechanical coupling
+    const dialR = radius * 0.92;
+    const needleTipR = dialR * 0.72;
+    const needleX = cx + Math.cos(state.compass.angle) * needleTipR;
+    const needleY = cy + Math.sin(state.compass.angle) * needleTipR;
+
     if (!state.pointer.active) {
-      targetX = cx + Math.cos(state.time * 0.7) * radius * 0.45;
-      targetY = cy + Math.sin(state.time * 1.1) * radius * 0.35;
+      // Smoothly sweep the stylus along the compass bearing arc when idle
+      const orbitR = radius * (0.42 + Math.sin(state.time * 0.55) * 0.08);
+      targetX = cx + Math.cos(state.compass.angle) * orbitR;
+      targetY = cy + Math.sin(state.compass.angle) * orbitR;
     }
 
-    // Fixed anchor pivot on the lower-left of the chart
-    const anchorX = cx - radius * 1.02;
-    const anchorY = cy + radius * 0.54;
-    const l1 = radius * 1.05;
-    const l2 = radius * 1.05;
+    // Subtle anchor pivot sway synchronized with compass needle rotation
+    const anchorAngle = Math.PI * 0.84 + Math.sin(state.compass.angle + Math.PI * 0.5) * 0.14;
+    const anchorDist = radius * 1.15;
+    const anchorX = cx + Math.cos(anchorAngle) * anchorDist;
+    const anchorY = cy + Math.sin(anchorAngle) * anchorDist;
+    const l1 = radius * 1.08;
+    const l2 = radius * 1.08;
 
     // Solve primary 2-link IK (A -> B -> D)
     const arm = solveTwoLinkIK(anchorX, anchorY, targetX, targetY, l1, l2, -1);
@@ -1635,6 +1645,29 @@
       ctx.stroke();
       ctx.restore();
     }
+
+    // Synchronized bearing coupling rod linking compass needle to pantograph joint Q
+    ctx.save();
+    ctx.strokeStyle = "rgba(18, 10, 4, 0.22)";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(needleX + 1.5, needleY + 2.5);
+    ctx.lineTo(qx + 1.5, qy + 2.5);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(143, 157, 173, 0.85)";
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([6, 3]);
+    ctx.beginPath();
+    ctx.moveTo(needleX, needleY);
+    ctx.lineTo(qx, qy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Small brass collar on the compass needle coupling point
+    drawJoint(needleX, needleY, 4.2, "pivot");
 
     // Weighted brass anchor base
     drawAnchorBase(anchorX, anchorY, 20);
