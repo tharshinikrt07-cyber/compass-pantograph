@@ -78,26 +78,22 @@
   };
 
   function initStorms() {
-    state.storms = [
-      {
-        nx: 0.34,
-        ny: 0.36,
-        vx: 0.045,
-        vy: 0.032,
-        r: 72,
-        strength: 0.85,
-        phase: 0,
-      },
-      {
-        nx: 0.68,
-        ny: 0.62,
-        vx: -0.038,
-        vy: -0.041,
-        r: 64,
-        strength: -0.75,
-        phase: Math.PI,
-      },
+    const base = [
+      { nx: 0.34, ny: 0.36, vx: 0.045, vy: 0.032, r: 72, strength: 0.85, phase: 0 },
+      { nx: 0.68, ny: 0.62, vx: -0.038, vy: -0.041, r: 64, strength: -0.75, phase: Math.PI },
     ];
+    if (state.level >= 2) {
+      base.push({
+        nx: 0.52,
+        ny: 0.24,
+        vx: 0.056,
+        vy: -0.048,
+        r: 78,
+        strength: 1.05,
+        phase: Math.PI * 0.5,
+      });
+    }
+    state.storms = base;
   }
 
   function updateStorms(dt) {
@@ -223,6 +219,7 @@
     state.pressure.value = 100;
     state.pressure.display = 100;
     state.pressure.depleted = false;
+    initStorms();
     buildTraceWaypoints();
     updateHUDStats();
   });
@@ -331,13 +328,16 @@
   function buildTraceWaypoints() {
     const cx = state.width * 0.5;
     const cy = state.height * 0.5;
-    const r = Math.min(state.width, state.height) * 0.19;
-    // Level 1 uses a simple 4-point beginner square on calm seas; higher levels add more sides
-    const count = state.level === 1 ? 4 : Math.min(8, 4 + state.level);
-    const startAngle = state.level === 1 ? -Math.PI * 0.75 : -Math.PI / 2;
+    const baseR = Math.min(state.width, state.height) * 0.19;
+    const isL1 = state.level === 1;
+    const isL2 = state.level === 2;
+    const count = isL1 ? 4 : isL2 ? 7 : Math.min(9, 5 + state.level);
+    const startAngle = isL1 ? -Math.PI * 0.75 : -Math.PI / 2;
     const pts = [];
     for (let i = 0; i < count; i++) {
       const a = startAngle + (i * Math.PI * 2) / count;
+      // Level 2+ alternates inner and outer radii for challenging star-like blueprint tracing
+      const r = isL1 ? baseR : baseR * (i % 2 === 0 ? 1.16 : 0.74);
       pts.push({
         x: cx + Math.cos(a) * r,
         y: cy + Math.sin(a) * r,
@@ -350,8 +350,11 @@
     state.trace.visitedCount = 0;
     state.trace.completed = false;
     if (levelTitleEl) {
-      levelTitleEl.textContent =
-        state.level === 1 ? "LEVEL 1 \u2022 CALM SEAS" : `LEVEL ${state.level} \u2022 ${count}-POINT CHART`;
+      levelTitleEl.textContent = isL1
+        ? "LEVEL 1 \u2022 CALM SEAS"
+        : isL2
+        ? "LEVEL 2 \u2022 STORM FRONT"
+        : `LEVEL ${state.level} \u2022 ${count}-NODE CHART`;
     }
     updateTraceHUD();
   }
@@ -375,7 +378,8 @@
     const wp = state.trace.waypoints[nextIdx];
     if (!wp) return;
     const dist = Math.hypot(stylusX - wp.x, stylusY - wp.y);
-    if (dist <= 30) {
+    const hitRadius = state.level === 1 ? 30 : 24;
+    if (dist <= hitRadius) {
       wp.visited = true;
       state.trace.visitedCount += 1;
       state.score += 100 * state.level;
