@@ -16,6 +16,7 @@
   const hudScoreEl = document.getElementById("hud-score");
   const hudPressureEl = document.getElementById("hud-pressure");
   const hudProgressEl = document.getElementById("hud-progress");
+  const levelTitleEl = document.getElementById("level-title");
 
   // Offscreen cache for the static antique cartographer table + sea chart
   const chartCache = document.createElement("canvas");
@@ -170,11 +171,13 @@
   function buildTraceWaypoints() {
     const cx = state.width * 0.5;
     const cy = state.height * 0.5;
-    const r = Math.min(state.width, state.height) * 0.2;
-    const count = 6;
+    const r = Math.min(state.width, state.height) * 0.19;
+    // Level 1 uses a simple 4-point beginner square on calm seas; higher levels add more sides
+    const count = state.level === 1 ? 4 : Math.min(8, 4 + state.level);
+    const startAngle = state.level === 1 ? -Math.PI * 0.75 : -Math.PI / 2;
     const pts = [];
     for (let i = 0; i < count; i++) {
-      const a = (i * Math.PI * 2) / count - Math.PI / 2;
+      const a = startAngle + (i * Math.PI * 2) / count;
       pts.push({
         x: cx + Math.cos(a) * r,
         y: cy + Math.sin(a) * r,
@@ -186,6 +189,10 @@
     state.trace.waypoints = pts;
     state.trace.visitedCount = 0;
     state.trace.completed = false;
+    if (levelTitleEl) {
+      levelTitleEl.textContent =
+        state.level === 1 ? "LEVEL 1 \u2022 CALM SEAS" : `LEVEL ${state.level} \u2022 ${count}-POINT CHART`;
+    }
     updateTraceHUD();
   }
 
@@ -1956,7 +1963,9 @@
     // Pantograph movement consumes pressure; pausing or holding Space recharges it
     const recharging = state.keys.has(" ");
     const scaleFactor = 0.7 + state.scaleRatio * 0.28;
-    const consume = state.pointer.active ? Math.min(34, speed * 0.055 * scaleFactor) : 0;
+    // Level 1 uses gentler pressure drain for beginners
+    const levelDrain = state.level === 1 ? 0.65 : 1 + (state.level - 1) * 0.08;
+    const consume = state.pointer.active ? Math.min(34, speed * 0.055 * scaleFactor * levelDrain) : 0;
     const regen = recharging ? 46 : speed < 18 ? 18 : 6;
 
     state.pressure.value = Math.min(100, Math.max(0, state.pressure.value + (regen - consume) * dt));
