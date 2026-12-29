@@ -11,8 +11,23 @@
     <canvas id="game-canvas" aria-label="Compass Pantograph game canvas"></canvas>
     <header class="hud hud-top">
       <div class="title-badge">COMPASS PANTOGRAPH</div>
-      <div class="status-pill" id="status-readout">PHASE 6 &bull; DRAWING WALL</div>
+      <div class="status-pill" id="status-readout">PHASE 7 &bull; SCALE CONTROL</div>
     </header>
+    <div class="scale-control" id="scale-control" aria-label="Pantograph scale control">
+      <span class="scale-label">SCALE</span>
+      <button type="button" class="scale-btn" id="scale-dec" aria-label="Decrease scale">&minus;</button>
+      <input
+        type="range"
+        id="scale-slider"
+        min="0.5"
+        max="3.0"
+        step="0.05"
+        value="2.0"
+        aria-label="Enlargement ratio slider"
+      />
+      <button type="button" class="scale-btn" id="scale-inc" aria-label="Increase scale">+</button>
+      <span class="scale-value" id="scale-value">2.0&times;</span>
+    </div>
     <footer class="hud hud-bottom">
       <span id="coords-readout">X: 0 &nbsp; Y: 0</span>
       <span id="hint-readout">Move pointer to articulate pantograph</span>

@@ -92,6 +92,97 @@ body {
   backdrop-filter: blur(6px);
 }
 
+.scale-control {
+  position: absolute;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  z-index: 3;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+}
+
+.scale-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--accent-brass);
+}
+
+.scale-value {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  min-width: 38px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.scale-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--panel-border);
+  background: rgba(217, 164, 65, 0.16);
+  color: var(--ink-primary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.scale-btn:hover {
+  background: rgba(217, 164, 65, 0.32);
+  border-color: var(--accent-brass);
+}
+
+.scale-btn:active {
+  transform: scale(0.94);
+}
+
+#scale-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 140px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(214, 193, 154, 0.3);
+  outline: none;
+  cursor: pointer;
+}
+
+#scale-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-brass);
+  border: 2px solid #2b1b0c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+#scale-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent-brass);
+  border: 2px solid #2b1b0c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
 @media (max-width: 600px) {
   .hud {
     padding: 10px 12px;
@@ -110,5 +201,15 @@ body {
 
   .hud-bottom {
     font-size: 10px;
+  }
+
+  .scale-control {
+    bottom: 36px;
+    gap: 7px;
+    padding: 6px 10px;
+  }
+
+  #scale-slider {
+    width: 96px;
   }
 }

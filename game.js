@@ -4,6 +4,10 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
   const coordsReadout = document.getElementById("coords-readout");
+  const scaleSlider = document.getElementById("scale-slider");
+  const scaleValue = document.getElementById("scale-value");
+  const scaleDec = document.getElementById("scale-dec");
+  const scaleInc = document.getElementById("scale-inc");
 
   // Offscreen cache for the static antique cartographer table + sea chart
   const chartCache = document.createElement("canvas");
@@ -27,7 +31,26 @@
       velocity: 0,
       targetAngle: -Math.PI / 2,
     },
+    scaleRatio: 2.0,
+    targetScaleRatio: 2.0,
   };
+
+  function setTargetScale(val) {
+    const clamped = Math.min(3.0, Math.max(0.5, Math.round(val * 20) / 20));
+    state.targetScaleRatio = clamped;
+    scaleSlider.value = clamped.toFixed(2);
+    scaleValue.textContent = `${clamped.toFixed(1)}\u00D7`;
+  }
+
+  scaleSlider.addEventListener("input", (e) => {
+    setTargetScale(parseFloat(e.target.value));
+  });
+  scaleDec.addEventListener("click", () => {
+    setTargetScale(state.targetScaleRatio - 0.25);
+  });
+  scaleInc.addEventListener("click", () => {
+    setTargetScale(state.targetScaleRatio + 0.25);
+  });
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
@@ -703,15 +726,11 @@
       cctx.stroke();
     }
 
-    // Header label
+    // Header label (scale ratio updated live in drawEnlargedBlueprintLive)
     cctx.fillStyle = "rgba(224, 244, 255, 0.9)";
     cctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
     cctx.textAlign = "left";
     cctx.fillText("DRAWING WALL \u2022 ENLARGED BLUEPRINT", bx + 16, by + 24);
-    cctx.fillStyle = "rgba(160, 218, 255, 0.72)";
-    cctx.font = '500 9px "Segoe UI", system-ui, sans-serif';
-    cctx.textAlign = "right";
-    cctx.fillText("SCALE 2:1", bx + bw - 16, by + 24);
   }
 
   function drawEnlargedBlueprintLive(rect) {
@@ -723,7 +742,16 @@
 
     const cx = bx + bw * 0.5;
     const cy = by + bh * 0.52;
-    const r = Math.min(bw, bh) * 0.34;
+    const baseR = Math.min(bw, bh) * 0.26;
+    const r = baseR * (0.62 + state.scaleRatio * 0.28);
+
+    // Live scale ratio badge inside wall header
+    ctx.save();
+    ctx.fillStyle = "rgba(248, 220, 140, 0.92)";
+    ctx.font = '600 9px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = "right";
+    ctx.fillText(`SCALE ${state.scaleRatio.toFixed(1)}:1`, bx + bw - 16, by + 24);
+    ctx.restore();
 
     ctx.save();
     ctx.beginPath();
@@ -799,7 +827,7 @@
     if (state.trail.length > 1) {
       const mapCx = state.width * 0.5;
       const mapCy = state.height * 0.5;
-      const scale = 0.52;
+      const scale = 0.26 * state.scaleRatio;
       ctx.strokeStyle = "rgba(130, 232, 255, 0.72)";
       ctx.lineWidth = 1.5;
       ctx.lineCap = "round";
@@ -1491,8 +1519,8 @@
     const dx = arm.ex;
     const dy = arm.ey;
 
-    // Parallelogram linkage joints
-    const ratio = 0.52;
+    // Parallelogram linkage joints dynamically adjusted by scale ratio
+    const ratio = Math.min(0.82, Math.max(0.28, 0.25 + state.scaleRatio * 0.16));
     const px = anchorX + (bx - anchorX) * ratio;
     const py = anchorY + (by - anchorY) * ratio;
     const ex = bx + (dx - bx) * ratio;
@@ -1559,6 +1587,7 @@
     state.lastFrame = timestamp;
     state.time += dt;
 
+    state.scaleRatio += (state.targetScaleRatio - state.scaleRatio) * Math.min(1, dt * 10);
     updateCompass(dt);
     render();
     requestAnimationFrame(loop);
