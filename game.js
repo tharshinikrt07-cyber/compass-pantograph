@@ -587,6 +587,235 @@
 
     // Draw pinned miniature engineering blueprint on top-right of chart
     drawMiniatureBlueprint(rect);
+
+    // Draw large realistic drawing wall frame beside the pantograph
+    drawDrawingWallFrame(rect);
+  }
+
+  function getDrawingWallRect(rect) {
+    const wallW = Math.min(340, Math.max(190, rect.w * 0.27));
+    const wallH = Math.min(rect.h * 0.62, 360);
+    const wallX = rect.x + rect.w - wallW - 22;
+    const wallY = rect.y + rect.h - wallH - 22;
+    return { x: wallX, y: wallY, w: wallW, h: wallH };
+  }
+
+  function drawDrawingWallFrame(rect) {
+    const w = getDrawingWallRect(rect);
+
+    cctx.save();
+    // Cast shadow onto parchment chart
+    cctx.shadowColor = "rgba(12, 8, 4, 0.52)";
+    cctx.shadowBlur = 20;
+    cctx.shadowOffsetX = -4;
+    cctx.shadowOffsetY = 8;
+
+    // Dark walnut outer drafting wall frame
+    const frameGrad = cctx.createLinearGradient(w.x, w.y, w.x + w.w, w.y + w.h);
+    frameGrad.addColorStop(0, "#4a301c");
+    frameGrad.addColorStop(0.5, "#332012");
+    frameGrad.addColorStop(1, "#22150b");
+    cctx.fillStyle = frameGrad;
+    cctx.beginPath();
+    cctx.roundRect(w.x, w.y, w.w, w.h, 6);
+    cctx.fill();
+    cctx.restore();
+
+    // Frame outer trim
+    cctx.strokeStyle = "#170e07";
+    cctx.lineWidth = 2;
+    cctx.beginPath();
+    cctx.roundRect(w.x, w.y, w.w, w.h, 6);
+    cctx.stroke();
+
+    // Inner brass inlay strip
+    cctx.strokeStyle = "rgba(217, 164, 65, 0.55)";
+    cctx.lineWidth = 1.2;
+    cctx.strokeRect(w.x + 8, w.y + 8, w.w - 16, w.h - 16);
+
+    // Enlarged blueprint sheet background
+    const bx = w.x + 12;
+    const by = w.y + 12;
+    const bw = w.w - 24;
+    const bh = w.h - 24;
+
+    const bpGrad = cctx.createLinearGradient(bx, by, bx + bw, by + bh);
+    bpGrad.addColorStop(0, "#155185");
+    bpGrad.addColorStop(0.6, "#0e3b63");
+    bpGrad.addColorStop(1, "#092742");
+    cctx.fillStyle = bpGrad;
+    cctx.fillRect(bx, by, bw, bh);
+
+    // Crisp engineering grid
+    const minor = 16;
+    const major = 64;
+    cctx.lineWidth = 0.6;
+    cctx.strokeStyle = "rgba(180, 224, 255, 0.13)";
+    cctx.beginPath();
+    for (let gx = bx + minor; gx < bx + bw; gx += minor) {
+      cctx.moveTo(gx, by);
+      cctx.lineTo(gx, by + bh);
+    }
+    for (let gy = by + minor; gy < by + bh; gy += minor) {
+      cctx.moveTo(bx, gy);
+      cctx.lineTo(bx + bw, gy);
+    }
+    cctx.stroke();
+
+    cctx.lineWidth = 0.9;
+    cctx.strokeStyle = "rgba(195, 232, 255, 0.24)";
+    cctx.beginPath();
+    for (let gx = bx + major; gx < bx + bw; gx += major) {
+      cctx.moveTo(gx, by);
+      cctx.lineTo(gx, by + bh);
+    }
+    for (let gy = by + major; gy < by + bh; gy += major) {
+      cctx.moveTo(bx, gy);
+      cctx.lineTo(bx + bw, gy);
+    }
+    cctx.stroke();
+
+    // Double white border
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.85)";
+    cctx.lineWidth = 1.4;
+    cctx.strokeRect(bx + 6, by + 6, bw - 12, bh - 12);
+    cctx.strokeStyle = "rgba(224, 244, 255, 0.35)";
+    cctx.lineWidth = 0.8;
+    cctx.strokeRect(bx + 10, by + 10, bw - 20, bh - 20);
+
+    // Brass corner brackets
+    const brackets = [
+      [w.x + 6, w.y + 6],
+      [w.x + w.w - 6, w.y + 6],
+      [w.x + 6, w.y + w.h - 6],
+      [w.x + w.w - 6, w.y + w.h - 6],
+    ];
+    for (const [cx, cy] of brackets) {
+      cctx.beginPath();
+      cctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+      const rg = cctx.createRadialGradient(cx - 1, cy - 1, 0.4, cx, cy, 3.5);
+      rg.addColorStop(0, "#fae29e");
+      rg.addColorStop(1, "#825518");
+      cctx.fillStyle = rg;
+      cctx.fill();
+      cctx.strokeStyle = "#1a1006";
+      cctx.lineWidth = 0.8;
+      cctx.stroke();
+    }
+
+    // Header label
+    cctx.fillStyle = "rgba(224, 244, 255, 0.9)";
+    cctx.font = '600 10px "Segoe UI", system-ui, sans-serif';
+    cctx.textAlign = "left";
+    cctx.fillText("DRAWING WALL \u2022 ENLARGED BLUEPRINT", bx + 16, by + 24);
+    cctx.fillStyle = "rgba(160, 218, 255, 0.72)";
+    cctx.font = '500 9px "Segoe UI", system-ui, sans-serif';
+    cctx.textAlign = "right";
+    cctx.fillText("SCALE 2:1", bx + bw - 16, by + 24);
+  }
+
+  function drawEnlargedBlueprintLive(rect) {
+    const w = getDrawingWallRect(rect);
+    const bx = w.x + 12;
+    const by = w.y + 12;
+    const bw = w.w - 24;
+    const bh = w.h - 24;
+
+    const cx = bx + bw * 0.5;
+    const cy = by + bh * 0.52;
+    const r = Math.min(bw, bh) * 0.34;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bx + 10, by + 30, bw - 20, bh - 44);
+    ctx.clip();
+
+    // Enlarged concentric reference rings
+    ctx.strokeStyle = "rgba(224, 244, 255, 0.78)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(140, 210, 255, 0.5)";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Enlarged inscribed hexagon & triangle
+    ctx.strokeStyle = "rgba(224, 244, 255, 0.75)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 6;
+      const hx = cx + Math.cos(a) * r;
+      const hy = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(140, 224, 255, 0.85)";
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3 - Math.PI / 2;
+      const tx = cx + Math.cos(a) * r;
+      const ty = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(tx, ty);
+      else ctx.lineTo(tx, ty);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Center crosshairs & rhumb diagonals
+    ctx.strokeStyle = "rgba(224, 244, 255, 0.35)";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 1.25, cy);
+    ctx.lineTo(cx + r * 1.25, cy);
+    ctx.moveTo(cx, cy - r * 1.25);
+    ctx.lineTo(cx, cy + r * 1.25);
+    ctx.stroke();
+
+    // Live azimuth vector synced with magnetic compass needle
+    const vx = cx + Math.cos(state.compass.angle) * r;
+    const vy = cy + Math.sin(state.compass.angle) * r;
+    ctx.strokeStyle = "rgba(248, 220, 140, 0.9)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(vx, vy);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(vx, vy, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#f8dc8c";
+    ctx.fill();
+
+    // Live enlarged stylus echo trail
+    if (state.trail.length > 1) {
+      const mapCx = state.width * 0.5;
+      const mapCy = state.height * 0.5;
+      const scale = 0.52;
+      ctx.strokeStyle = "rgba(130, 232, 255, 0.72)";
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let i = 0; i < state.trail.length; i++) {
+        const pt = state.trail[i];
+        const px = cx + (pt.x - mapCx) * scale;
+        const py = cy + (pt.y - mapCy) * scale;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   function drawMiniatureBlueprint(rect) {
@@ -1321,6 +1550,7 @@
     ctx.drawImage(chartCache, 0, 0, state.width, state.height);
     drawAzimuthCompass(cx, cy, radius);
     drawPantograph(cx, cy, radius);
+    drawEnlargedBlueprintLive(state.chartRect);
   }
 
   function loop(timestamp) {
