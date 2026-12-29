@@ -5,6 +5,10 @@
   const ctx = canvas.getContext("2d");
   const coordsReadout = document.getElementById("coords-readout");
 
+  // Offscreen cache for the static antique cartographer table + sea chart
+  const chartCache = document.createElement("canvas");
+  const cctx = chartCache.getContext("2d");
+
   const state = {
     width: 0,
     height: 0,
@@ -17,6 +21,7 @@
       active: false,
     },
     trail: [],
+    chartRect: { x: 0, y: 0, w: 0, h: 0 },
   };
 
   function resize() {
@@ -28,6 +33,21 @@
     canvas.width = Math.floor(state.width * state.dpr);
     canvas.height = Math.floor(state.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+    chartCache.width = canvas.width;
+    chartCache.height = canvas.height;
+    cctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+    const padX = Math.max(20, Math.min(48, state.width * 0.04));
+    const padY = Math.max(52, Math.min(64, state.height * 0.08));
+    state.chartRect = {
+      x: padX,
+      y: padY,
+      w: Math.max(100, state.width - padX * 2),
+      h: Math.max(100, state.height - padY * 2),
+    };
+
+    buildChartCache();
 
     if (!state.pointer.active) {
       state.pointer.x = state.width * 0.5;
@@ -53,89 +73,537 @@
     state.pointer.active = false;
   });
 
-  function drawBackground() {
-    const { width, height } = state;
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-
-    const grad = ctx.createRadialGradient(
-      cx,
-      cy,
-      Math.min(width, height) * 0.05,
-      cx,
-      cy,
-      Math.max(width, height) * 0.72
-    );
-    grad.addColorStop(0, "#14273e");
-    grad.addColorStop(1, "#0b1320");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
-
-    // Minor blueprint grid
-    const minor = 32;
-    const major = 128;
-    ctx.lineWidth = 1;
-
-    ctx.strokeStyle = "rgba(142, 168, 195, 0.06)";
-    ctx.beginPath();
-    for (let x = cx % minor; x < width; x += minor) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = cy % minor; y < height; y += minor) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-
-    // Major blueprint grid
-    ctx.strokeStyle = "rgba(142, 168, 195, 0.13)";
-    ctx.beginPath();
-    for (let x = cx % major; x < width; x += major) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-    }
-    for (let y = cy % major; y < height; y += major) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-    }
-    ctx.stroke();
-
-    // Center axes
-    ctx.strokeStyle = "rgba(87, 199, 212, 0.2)";
-    ctx.beginPath();
-    ctx.moveTo(0, cy);
-    ctx.lineTo(width, cy);
-    ctx.moveTo(cx, 0);
-    ctx.lineTo(cx, height);
-    ctx.stroke();
+  // Deterministic pseudo-random helper for stable wood grain / soundings / speckles
+  function seededRandom(seed) {
+    let s = seed % 2147483647;
+    if (s <= 0) s += 2147483646;
+    return () => {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
   }
 
-  function drawCompassRose(cx, cy, radius) {
+  function drawCartographerTable() {
+    const { width, height } = state;
+    const rand = seededRandom(1742);
+
+    // Base walnut wood gradient
+    const woodGrad = cctx.createLinearGradient(0, 0, width, height);
+    woodGrad.addColorStop(0, "#2f1e13");
+    woodGrad.addColorStop(0.5, "#24160e");
+    woodGrad.addColorStop(1, "#180f09");
+    cctx.fillStyle = woodGrad;
+    cctx.fillRect(0, 0, width, height);
+
+    // Horizontal wood plank seams
+    const plankH = 72;
+    for (let y = 0; y < height; y += plankH) {
+      cctx.fillStyle = `rgba(0, 0, 0, ${0.08 + rand() * 0.08})`;
+      cctx.fillRect(0, y, width, plankH);
+
+      cctx.strokeStyle = "rgba(10, 6, 3, 0.55)";
+      cctx.lineWidth = 1.5;
+      cctx.beginPath();
+      cctx.moveTo(0, y);
+      cctx.lineTo(width, y);
+      cctx.stroke();
+
+      cctx.strokeStyle = "rgba(120, 82, 50, 0.14)";
+      cctx.lineWidth = 1;
+      cctx.beginPath();
+      cctx.moveTo(0, y + 1.5);
+      cctx.lineTo(width, y + 1.5);
+      cctx.stroke();
+    }
+
+    // Subtle wood grain fibers
+    for (let i = 0; i < 160; i++) {
+      const gy = rand() * height;
+      const amp = 1.5 + rand() * 3.5;
+      const freq = 0.004 + rand() * 0.008;
+      const phase = rand() * Math.PI * 2;
+      cctx.strokeStyle =
+        rand() > 0.5
+          ? `rgba(110, 72, 42, ${0.05 + rand() * 0.08})`
+          : `rgba(15, 8, 4, ${0.07 + rand() * 0.1})`;
+      cctx.lineWidth = 0.8 + rand() * 1.4;
+      cctx.beginPath();
+      for (let x = 0; x <= width; x += 48) {
+        const y = gy + Math.sin(x * freq + phase) * amp;
+        if (x === 0) cctx.moveTo(x, y);
+        else cctx.lineTo(x, y);
+      }
+      cctx.stroke();
+    }
+  }
+
+  function tracePolygon(ctxRef, pts) {
+    ctxRef.beginPath();
+    pts.forEach(([x, y], i) => {
+      if (i === 0) ctxRef.moveTo(x, y);
+      else ctxRef.lineTo(x, y);
+    });
+    ctxRef.closePath();
+  }
+
+  function toChartPts(normPts, rect) {
+    return normPts.map(([nx, ny]) => [rect.x + nx * rect.w, rect.y + ny * rect.h]);
+  }
+
+  function drawLandmass(normPts, rect, label, labelNorm) {
+    const pts = toChartPts(normPts, rect);
+
+    // Outer shallow bathymetry halo
+    cctx.save();
+    tracePolygon(cctx, pts);
+    cctx.lineJoin = "round";
+    cctx.lineWidth = 28;
+    cctx.strokeStyle = "rgba(88, 134, 132, 0.16)";
+    cctx.stroke();
+
+    cctx.lineWidth = 14;
+    cctx.strokeStyle = "rgba(112, 152, 140, 0.24)";
+    cctx.stroke();
+
+    // Landmass fill (aged parchment-olive)
+    const landGrad = cctx.createLinearGradient(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
+    landGrad.addColorStop(0, "#d7c39a");
+    landGrad.addColorStop(1, "#bfa574");
+    tracePolygon(cctx, pts);
+    cctx.fillStyle = landGrad;
+    cctx.fill();
+
+    // Coastline ink stroke
+    cctx.lineWidth = 1.6;
+    cctx.strokeStyle = "rgba(58, 41, 24, 0.78)";
+    cctx.stroke();
+
+    // Inner topographic contour hint
+    cctx.lineWidth = 0.8;
+    cctx.strokeStyle = "rgba(82, 58, 34, 0.28)";
+    cctx.setLineDash([4, 4]);
+    cctx.save();
+    tracePolygon(cctx, pts);
+    cctx.clip();
+    cctx.lineWidth = 14;
+    cctx.stroke();
+    cctx.restore();
+    cctx.setLineDash([]);
+
+    // Cartographic serif label
+    if (label && labelNorm) {
+      const lx = rect.x + labelNorm[0] * rect.w;
+      const ly = rect.y + labelNorm[1] * rect.h;
+      cctx.font = 'italic 600 12px Georgia, "Times New Roman", serif';
+      cctx.fillStyle = "rgba(56, 39, 22, 0.72)";
+      cctx.textAlign = "center";
+      cctx.fillText(label, lx, ly);
+    }
+
+    cctx.restore();
+  }
+
+  function drawMiniCompass(cx, cy, r) {
+    cctx.save();
+    cctx.translate(cx, cy);
+
+    // 16 rhumb lines radiating outward across chart clip
+    cctx.strokeStyle = "rgba(74, 53, 30, 0.14)";
+    cctx.lineWidth = 0.8;
+    const maxLen = Math.max(state.width, state.height);
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      cctx.beginPath();
+      cctx.moveTo(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4);
+      cctx.lineTo(Math.cos(a) * maxLen, Math.sin(a) * maxLen);
+      cctx.stroke();
+    }
+
+    // Double ring
+    cctx.strokeStyle = "rgba(58, 41, 24, 0.55)";
+    cctx.lineWidth = 1.2;
+    cctx.beginPath();
+    cctx.arc(0, 0, r, 0, Math.PI * 2);
+    cctx.stroke();
+
+    cctx.beginPath();
+    cctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+    cctx.stroke();
+
+    // 8-point star
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 - Math.PI / 2;
+      const len = i % 2 === 0 ? r * 0.92 : r * 0.58;
+      const side = r * 0.14;
+      cctx.beginPath();
+      cctx.moveTo(0, 0);
+      cctx.lineTo(Math.cos(a - 0.35) * side, Math.sin(a - 0.35) * side);
+      cctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+      cctx.closePath();
+      cctx.fillStyle = i % 2 === 0 ? "rgba(58, 41, 24, 0.72)" : "rgba(150, 108, 44, 0.55)";
+      cctx.fill();
+
+      cctx.beginPath();
+      cctx.moveTo(0, 0);
+      cctx.lineTo(Math.cos(a + 0.35) * side, Math.sin(a + 0.35) * side);
+      cctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+      cctx.closePath();
+      cctx.fillStyle = "rgba(232, 212, 168, 0.78)";
+      cctx.fill();
+      cctx.strokeStyle = "rgba(58, 41, 24, 0.55)";
+      cctx.lineWidth = 0.7;
+      cctx.stroke();
+    }
+
+    cctx.font = '700 10px Georgia, "Times New Roman", serif';
+    cctx.fillStyle = "rgba(58, 41, 24, 0.85)";
+    cctx.textAlign = "center";
+    cctx.textBaseline = "middle";
+    cctx.fillText("N", 0, -r - 8);
+    cctx.fillText("S", 0, r + 8);
+    cctx.fillText("E", r + 9, 0);
+    cctx.fillText("W", -r - 10, 0);
+
+    cctx.restore();
+  }
+
+  function drawChartBorder(rect) {
+    const { x, y, w, h } = rect;
+    const band = 10;
+
+    cctx.save();
+    // Outer neatline
+    cctx.strokeStyle = "#332212";
+    cctx.lineWidth = 2;
+    cctx.strokeRect(x, y, w, h);
+
+    // Alternating degree ticks along top/bottom
+    const stepX = Math.max(40, w / 16);
+    for (let sx = x, i = 0; sx < x + w; sx += stepX, i++) {
+      const segW = Math.min(stepX, x + w - sx);
+      cctx.fillStyle = i % 2 === 0 ? "#3b2715" : "#e8d5ae";
+      cctx.fillRect(sx, y, segW, band * 0.55);
+      cctx.fillRect(sx, y + h - band * 0.55, segW, band * 0.55);
+    }
+
+    // Alternating degree ticks along left/right
+    const stepY = Math.max(40, h / 10);
+    for (let sy = y, i = 0; sy < y + h; sy += stepY, i++) {
+      const segH = Math.min(stepY, y + h - sy);
+      cctx.fillStyle = i % 2 === 0 ? "#3b2715" : "#e8d5ae";
+      cctx.fillRect(x, sy, band * 0.55, segH);
+      cctx.fillRect(x + w - band * 0.55, sy, band * 0.55, segH);
+    }
+
+    // Inner neatline
+    cctx.strokeStyle = "#332212";
+    cctx.lineWidth = 1.2;
+    cctx.strokeRect(x + band * 0.55, y + band * 0.55, w - band * 1.1, h - band * 1.1);
+
+    // Brass corner rivets on the wooden table
+    const corners = [
+      [x - 10, y - 10],
+      [x + w + 10, y - 10],
+      [x - 10, y + h + 10],
+      [x + w + 10, y + h + 10],
+    ];
+    for (const [cx, cy] of corners) {
+      cctx.beginPath();
+      cctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      const rg = cctx.createRadialGradient(cx - 1.2, cy - 1.2, 0.5, cx, cy, 4.5);
+      rg.addColorStop(0, "#f2d282");
+      rg.addColorStop(1, "#8c6120");
+      cctx.fillStyle = rg;
+      cctx.fill();
+      cctx.strokeStyle = "#1c1208";
+      cctx.lineWidth = 1;
+      cctx.stroke();
+    }
+
+    cctx.restore();
+  }
+
+  function buildChartCache() {
+    const rect = state.chartRect;
+    const { x, y, w, h } = rect;
+    const rand = seededRandom(1805);
+
+    drawCartographerTable();
+
+    // Drop shadow beneath parchment chart
+    cctx.save();
+    cctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    cctx.shadowBlur = 24;
+    cctx.shadowOffsetX = 0;
+    cctx.shadowOffsetY = 8;
+    cctx.fillStyle = "#e7d3aa";
+    cctx.fillRect(x, y, w, h);
+    cctx.restore();
+
+    // Clip to chart area
+    cctx.save();
+    cctx.beginPath();
+    cctx.rect(x, y, w, h);
+    cctx.clip();
+
+    // Ocean / aged parchment base
+    const seaGrad = cctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.48,
+      Math.min(w, h) * 0.08,
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.max(w, h) * 0.72
+    );
+    seaGrad.addColorStop(0, "#d8e1d9");
+    seaGrad.addColorStop(0.55, "#b9cbc6");
+    seaGrad.addColorStop(1, "#8fa8a8");
+    cctx.fillStyle = seaGrad;
+    cctx.fillRect(x, y, w, h);
+
+    // Subtle antique parchment aging overlay
+    const ageGrad = cctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.min(w, h) * 0.2,
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.max(w, h) * 0.72
+    );
+    ageGrad.addColorStop(0, "rgba(235, 214, 170, 0.22)");
+    ageGrad.addColorStop(1, "rgba(110, 78, 42, 0.34)");
+    cctx.fillStyle = ageGrad;
+    cctx.fillRect(x, y, w, h);
+
+    // Subtle paper grain speckles
+    for (let i = 0; i < 420; i++) {
+      const px = x + rand() * w;
+      const py = y + rand() * h;
+      const r = 0.6 + rand() * 1.4;
+      cctx.fillStyle =
+        rand() > 0.5
+          ? `rgba(92, 64, 34, ${0.03 + rand() * 0.05})`
+          : `rgba(255, 244, 218, ${0.04 + rand() * 0.06})`;
+      cctx.fillRect(px, py, r, r);
+    }
+
+    // Latitude / Longitude graticule
+    const cols = 8;
+    const rows = 5;
+    cctx.strokeStyle = "rgba(48, 36, 22, 0.14)";
+    cctx.lineWidth = 0.9;
+    cctx.beginPath();
+    for (let i = 1; i < cols; i++) {
+      const gx = x + (w * i) / cols;
+      cctx.moveTo(gx, y);
+      cctx.lineTo(gx, y + h);
+    }
+    for (let j = 1; j < rows; j++) {
+      const gy = y + (h * j) / rows;
+      cctx.moveTo(x, gy);
+      cctx.lineTo(x + w, gy);
+    }
+    cctx.stroke();
+
+    // Stylized landmasses & islands
+    drawLandmass(
+      [
+        [-0.02, -0.02],
+        [0.24, -0.02],
+        [0.28, 0.09],
+        [0.21, 0.16],
+        [0.22, 0.25],
+        [0.14, 0.31],
+        [0.11, 0.23],
+        [0.05, 0.29],
+        [-0.02, 0.26],
+      ],
+      rect,
+      "NORTHERN REACH",
+      [0.1, 0.13]
+    );
+
+    drawLandmass(
+      [
+        [0.74, 0.08],
+        [0.88, 0.05],
+        [0.95, 0.16],
+        [0.91, 0.29],
+        [0.81, 0.33],
+        [0.76, 0.25],
+        [0.69, 0.19],
+      ],
+      rect,
+      "CAPE MERIDIAN",
+      [0.83, 0.19]
+    );
+
+    drawLandmass(
+      [
+        [0.64, 0.72],
+        [0.78, 0.68],
+        [0.92, 0.74],
+        [1.02, 0.66],
+        [1.02, 1.02],
+        [0.68, 1.02],
+        [0.62, 0.88],
+        [0.67, 0.79],
+      ],
+      rect,
+      "SOUNDING BAY",
+      [0.82, 0.85]
+    );
+
+    // Small archipelago islets
+    drawLandmass(
+      [
+        [0.18, 0.72],
+        [0.24, 0.69],
+        [0.27, 0.75],
+        [0.21, 0.8],
+        [0.16, 0.77],
+      ],
+      rect,
+      "",
+      null
+    );
+    drawLandmass(
+      [
+        [0.29, 0.79],
+        [0.33, 0.77],
+        [0.35, 0.82],
+        [0.3, 0.84],
+      ],
+      rect,
+      "STAR ISLES",
+      [0.26, 0.88]
+    );
+
+    // Secondary wind-rose compasses with rhumb lines
+    drawMiniCompass(x + w * 0.24, y + h * 0.44, Math.min(w, h) * 0.065);
+    drawMiniCompass(x + w * 0.76, y + h * 0.46, Math.min(w, h) * 0.055);
+
+    // Sea labels
+    cctx.save();
+    cctx.font = 'italic 600 15px Georgia, "Times New Roman", serif';
+    cctx.fillStyle = "rgba(44, 58, 58, 0.48)";
+    cctx.textAlign = "center";
+    cctx.fillText("M A R E   C O M P A S S U M", x + w * 0.5, y + h * 0.22);
+    cctx.font = 'italic 500 12px Georgia, "Times New Roman", serif';
+    cctx.fillText("GREAT SOUNDING CHANNEL", x + w * 0.5, y + h * 0.78);
+    cctx.restore();
+
+    // Dashed voyage route with waypoints
+    const routePts = toChartPts(
+      [
+        [0.15, 0.3],
+        [0.32, 0.38],
+        [0.5, 0.5],
+        [0.64, 0.42],
+        [0.72, 0.26],
+      ],
+      rect
+    );
+    cctx.save();
+    cctx.strokeStyle = "rgba(130, 56, 36, 0.58)";
+    cctx.lineWidth = 1.6;
+    cctx.setLineDash([6, 6]);
+    cctx.beginPath();
+    routePts.forEach(([rx, ry], i) => {
+      if (i === 0) cctx.moveTo(rx, ry);
+      else cctx.lineTo(rx, ry);
+    });
+    cctx.stroke();
+    cctx.setLineDash([]);
+
+    for (const [rx, ry] of routePts) {
+      cctx.beginPath();
+      cctx.arc(rx, ry, 3, 0, Math.PI * 2);
+      cctx.fillStyle = "#8a3c28";
+      cctx.fill();
+    }
+    cctx.restore();
+
+    // Scattered fathom depth soundings
+    cctx.save();
+    cctx.font = '500 10px Georgia, "Times New Roman", serif';
+    cctx.fillStyle = "rgba(38, 50, 48, 0.44)";
+    cctx.textAlign = "center";
+    for (let i = 0; i < 42; i++) {
+      const sx = x + 36 + rand() * (w - 72);
+      const sy = y + 36 + rand() * (h - 72);
+      const depth = 12 + Math.floor(rand() * 88);
+      cctx.fillText(String(depth), sx, sy);
+    }
+    cctx.restore();
+
+    // Scale bar in bottom-left inside chart
+    const sbX = x + 28;
+    const sbY = y + h - 30;
+    const sbW = 120;
+    cctx.save();
+    cctx.strokeStyle = "rgba(52, 36, 20, 0.78)";
+    cctx.lineWidth = 1.2;
+    cctx.strokeRect(sbX, sbY, sbW, 6);
+    for (let i = 0; i < 4; i++) {
+      cctx.fillStyle = i % 2 === 0 ? "rgba(52, 36, 20, 0.8)" : "rgba(235, 218, 178, 0.8)";
+      cctx.fillRect(sbX + i * (sbW / 4), sbY, sbW / 4, 6);
+    }
+    cctx.font = '600 9px Georgia, "Times New Roman", serif';
+    cctx.fillStyle = "rgba(52, 36, 20, 0.82)";
+    cctx.textAlign = "center";
+    cctx.fillText("NAUTICAL MILES", sbX + sbW * 0.5, sbY - 6);
+    cctx.restore();
+
+    // Subtle latitude/longitude labels along edges
+    cctx.save();
+    cctx.font = '600 9px Georgia, "Times New Roman", serif';
+    cctx.fillStyle = "rgba(52, 36, 20, 0.65)";
+    cctx.textAlign = "center";
+    for (let i = 1; i < cols; i++) {
+      const gx = x + (w * i) / cols;
+      const deg = 20 + i * 5;
+      cctx.fillText(`${deg}\u00B0W`, gx, y + 18);
+    }
+    cctx.textAlign = "left";
+    for (let j = 1; j < rows; j++) {
+      const gy = y + (h * j) / rows;
+      const deg = 45 - j * 5;
+      cctx.fillText(`${deg}\u00B0N`, x + 12, gy - 4);
+    }
+    cctx.restore();
+
+    // End clip
+    cctx.restore();
+
+    // Draw chart border & brass rivets on top
+    drawChartBorder(rect);
+  }
+
+  function drawAnimatedCompassOverlay(cx, cy, radius) {
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Outer calibrated rings
-    ctx.strokeStyle = "rgba(217, 164, 65, 0.35)";
+    // Outer brass degree ring
+    ctx.strokeStyle = "rgba(92, 62, 24, 0.42)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(142, 168, 195, 0.2)";
+    ctx.strokeStyle = "rgba(92, 62, 24, 0.22)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.82, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 0.84, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Degree ticks
     for (let i = 0; i < 36; i++) {
       const angle = (i * Math.PI) / 18;
       const isCardinal = i % 9 === 0;
-      const inner = isCardinal ? radius * 0.88 : i % 3 === 0 ? radius * 0.91 : radius * 0.94;
+      const inner = isCardinal ? radius * 0.87 : i % 3 === 0 ? radius * 0.91 : radius * 0.94;
       ctx.strokeStyle = isCardinal
-        ? "rgba(217, 164, 65, 0.8)"
-        : "rgba(142, 168, 195, 0.32)";
+        ? "rgba(128, 86, 26, 0.82)"
+        : "rgba(62, 46, 28, 0.34)";
       ctx.lineWidth = isCardinal ? 2 : 1;
       ctx.beginPath();
       ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
@@ -143,14 +611,14 @@
       ctx.stroke();
     }
 
-    // Subtle rotating inner compass star
-    ctx.rotate(state.time * 0.08);
-    ctx.strokeStyle = "rgba(217, 164, 65, 0.22)";
-    ctx.lineWidth = 1;
+    // Gently rotating inner compass star
+    ctx.rotate(state.time * 0.06);
+    ctx.strokeStyle = "rgba(138, 96, 32, 0.28)";
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
     for (let i = 0; i < 8; i++) {
       const angle = (i * Math.PI) / 4;
-      const len = i % 2 === 0 ? radius * 0.72 : radius * 0.38;
+      const len = i % 2 === 0 ? radius * 0.7 : radius * 0.36;
       ctx.lineTo(Math.cos(angle) * len, Math.sin(angle) * len);
     }
     ctx.closePath();
@@ -183,16 +651,25 @@
 
   function drawArm(x1, y1, x2, y2, color) {
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
+    // Soft shadow on parchment
+    ctx.strokeStyle = "rgba(24, 15, 8, 0.28)";
+    ctx.lineWidth = 6;
     ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x1 + 2, y1 + 4);
+    ctx.lineTo(x2 + 2, y2 + 4);
+    ctx.stroke();
+
+    // Brass arm bar
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(11, 19, 32, 0.55)";
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "rgba(56, 36, 12, 0.5)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
@@ -203,7 +680,7 @@
   function drawJoint(x, y, r, fill) {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = "#0b1320";
+    ctx.fillStyle = "#2b1c0e";
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = fill;
@@ -226,13 +703,13 @@
 
     const arm = solveTwoLinkIK(anchorX, anchorY, targetX, targetY, l1, l2, -1);
 
-    // Record stylus trail
+    // Record stylus ink trail
     state.trail.push({ x: arm.ex, y: arm.ey });
     if (state.trail.length > 90) {
       state.trail.shift();
     }
 
-    // Draw trail
+    // Draw sepia/ink stylus trail
     if (state.trail.length > 1) {
       ctx.save();
       ctx.beginPath();
@@ -240,7 +717,7 @@
       for (let i = 1; i < state.trail.length; i++) {
         ctx.lineTo(state.trail[i].x, state.trail[i].y);
       }
-      ctx.strokeStyle = "rgba(87, 199, 212, 0.35)";
+      ctx.strokeStyle = "rgba(130, 56, 36, 0.45)";
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
@@ -248,30 +725,29 @@
       ctx.restore();
     }
 
-    // Secondary mirrored linkage for pantograph silhouette
     const midX = (anchorX + arm.jx) * 0.5;
     const midY = (anchorY + arm.jy) * 0.5;
     const mid2X = (arm.jx + arm.ex) * 0.5;
     const mid2Y = (arm.jy + arm.ey) * 0.5;
 
-    drawArm(anchorX, anchorY, arm.jx, arm.jy, "#d9a441");
+    drawArm(anchorX, anchorY, arm.jx, arm.jy, "#c79232");
     drawArm(arm.jx, arm.jy, arm.ex, arm.ey, "#d9a441");
-    drawArm(midX, midY, mid2X, mid2Y, "rgba(217, 164, 65, 0.65)");
+    drawArm(midX, midY, mid2X, mid2Y, "rgba(184, 134, 48, 0.78)");
 
-    drawJoint(anchorX, anchorY, 7, "#d9a441");
-    drawJoint(arm.jx, arm.jy, 6, "#d9a441");
-    drawJoint(midX, midY, 4, "#8ea8c3");
-    drawJoint(mid2X, mid2Y, 4, "#8ea8c3");
-    drawJoint(arm.ex, arm.ey, 6, "#57c7d4");
+    drawJoint(anchorX, anchorY, 7, "#e8c26a");
+    drawJoint(arm.jx, arm.jy, 6, "#e8c26a");
+    drawJoint(midX, midY, 4, "#b8904a");
+    drawJoint(mid2X, mid2Y, 4, "#b8904a");
+    drawJoint(arm.ex, arm.ey, 6, "#8a3c28");
   }
 
   function render() {
     const cx = state.width * 0.5;
     const cy = state.height * 0.5;
-    const radius = Math.min(state.width, state.height) * 0.34;
+    const radius = Math.min(state.width, state.height) * 0.31;
 
-    drawBackground();
-    drawCompassRose(cx, cy, radius);
+    ctx.drawImage(chartCache, 0, 0, state.width, state.height);
+    drawAnimatedCompassOverlay(cx, cy, radius);
     drawPantograph(cx, cy, radius);
   }
 

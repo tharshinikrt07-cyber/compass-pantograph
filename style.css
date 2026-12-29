@@ -1,12 +1,12 @@
 :root {
-  --bg-deep: #0b1320;
-  --bg-mid: #102033;
-  --ink-primary: #e8f1f8;
-  --ink-muted: #8ea8c3;
+  --bg-deep: #1a110b;
+  --bg-mid: #2c1d12;
+  --ink-primary: #f4e6c9;
+  --ink-muted: #d6c19a;
   --accent-brass: #d9a441;
-  --accent-cyan: #57c7d4;
-  --panel-bg: rgba(11, 19, 32, 0.72);
-  --panel-border: rgba(142, 168, 195, 0.28);
+  --accent-cyan: #e8c77a;
+  --panel-bg: rgba(28, 18, 11, 0.8);
+  --panel-border: rgba(217, 164, 65, 0.42);
 }
 
 *,
