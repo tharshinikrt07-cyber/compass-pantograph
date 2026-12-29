@@ -58,6 +58,56 @@ body {
 
 .hud-top {
   top: 0;
+  gap: 12px;
+}
+
+.hud-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  padding: 5px 10px;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.stat-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 7px;
+  border-right: 1px solid rgba(217, 164, 65, 0.22);
+}
+
+.stat-chip:last-child {
+  border-right: none;
+}
+
+.stat-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+}
+
+.stat-value {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-value.zone-safe {
+  color: #5ee89c;
+}
+
+.stat-value.zone-warning {
+  color: #ffc14a;
+}
+
+.stat-value.zone-critical {
+  color: #ff6b5c;
 }
 
 .hud-bottom {

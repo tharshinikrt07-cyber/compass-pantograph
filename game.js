@@ -12,6 +12,10 @@
   const traceBarFillEl = document.getElementById("trace-bar-fill");
   const traceStatusEl = document.getElementById("trace-status");
   const traceResetBtn = document.getElementById("trace-reset-btn");
+  const hudLevelEl = document.getElementById("hud-level");
+  const hudScoreEl = document.getElementById("hud-score");
+  const hudPressureEl = document.getElementById("hud-pressure");
+  const hudProgressEl = document.getElementById("hud-progress");
 
   // Offscreen cache for the static antique cartographer table + sea chart
   const chartCache = document.createElement("canvas");
@@ -58,7 +62,24 @@
       timer: 0,
       type: "warn",
     },
+    level: 1,
+    score: 0,
   };
+
+  function updateHUDStats() {
+    const total = state.trace.waypoints.length || 1;
+    const pct = Math.round((state.trace.visitedCount / total) * 100);
+    hudLevelEl.textContent = String(state.level);
+    hudScoreEl.textContent = String(state.score);
+    hudProgressEl.textContent = `${pct}%`;
+
+    const psi = Math.round(state.pressure.display);
+    hudPressureEl.textContent = `${psi} PSI`;
+    hudPressureEl.classList.remove("zone-safe", "zone-warning", "zone-critical");
+    if (state.pressure.zone === "CRITICAL") hudPressureEl.classList.add("zone-critical");
+    else if (state.pressure.zone === "WARNING") hudPressureEl.classList.add("zone-warning");
+    else hudPressureEl.classList.add("zone-safe");
+  }
 
   function triggerErrorFeedback(message, type = "error") {
     state.feedback.message = message;
@@ -190,10 +211,15 @@
     if (dist <= 30) {
       wp.visited = true;
       state.trace.visitedCount += 1;
+      state.score += 100 * state.level;
       if (state.trace.visitedCount >= state.trace.waypoints.length) {
         state.trace.completed = true;
+        const pressureBonus = Math.round(state.pressure.value * 2);
+        state.score += pressureBonus;
+        state.level += 1;
       }
       updateTraceHUD();
+      updateHUDStats();
     }
   }
 
@@ -2089,6 +2115,7 @@
     state.scaleRatio += (state.targetScaleRatio - state.scaleRatio) * Math.min(1, dt * 10);
     updateCompass(dt);
     updatePressure(dt);
+    updateHUDStats();
     if (state.feedback.timer > 0) {
       state.feedback.timer = Math.max(0, state.feedback.timer - dt);
     }
