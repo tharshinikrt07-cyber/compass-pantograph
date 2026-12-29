@@ -73,7 +73,98 @@
     level: 1,
     score: 0,
     particles: [],
+    storms: [],
+    declinationOffset: 0,
   };
+
+  function initStorms() {
+    state.storms = [
+      {
+        nx: 0.34,
+        ny: 0.36,
+        vx: 0.045,
+        vy: 0.032,
+        r: 72,
+        strength: 0.85,
+        phase: 0,
+      },
+      {
+        nx: 0.68,
+        ny: 0.62,
+        vx: -0.038,
+        vy: -0.041,
+        r: 64,
+        strength: -0.75,
+        phase: Math.PI,
+      },
+    ];
+  }
+
+  function updateStorms(dt) {
+    if (!state.storms.length) initStorms();
+    const speedMult = state.level === 1 ? 0.75 : 1 + (state.level - 1) * 0.14;
+    let totalDecl = 0;
+    const c = state.chartRect;
+
+    for (const s of state.storms) {
+      s.nx += s.vx * speedMult * dt;
+      s.ny += s.vy * speedMult * dt;
+      s.phase += dt * 1.9;
+
+      if (s.nx < 0.14 || s.nx > 0.86) s.vx *= -1;
+      if (s.ny < 0.16 || s.ny > 0.84) s.vy *= -1;
+
+      const sx = c.x + s.nx * c.w;
+      const sy = c.y + s.ny * c.h;
+      const dist = Math.hypot(state.pointer.x - sx, state.pointer.y - sy);
+      if (dist < s.r + 36) {
+        const influence = 1 - dist / (s.r + 36);
+        totalDecl += s.strength * influence * Math.sin(s.phase * 0.7 + 0.6);
+        if (state.pointer.active && state.feedback.timer <= 0.1) {
+          triggerErrorFeedback("DECLINATION STORM \u2022 REPOSITION OR COUNTER (Q/E)", "trace");
+        }
+      }
+    }
+    state.declinationOffset += (totalDecl - state.declinationOffset) * Math.min(1, dt * 4);
+  }
+
+  function drawStorms() {
+    const c = state.chartRect;
+    for (const s of state.storms) {
+      const sx = c.x + s.nx * c.w;
+      const sy = c.y + s.ny * c.h;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+
+      const grad = ctx.createRadialGradient(0, 0, s.r * 0.1, 0, 0, s.r);
+      grad.addColorStop(0, "rgba(68, 92, 138, 0.36)");
+      grad.addColorStop(0.6, "rgba(92, 134, 188, 0.18)");
+      grad.addColorStop(1, "rgba(92, 134, 188, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, s.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Swirling magnetic contour arcs
+      ctx.rotate(s.phase * 0.65);
+      ctx.strokeStyle = "rgba(130, 198, 255, 0.42)";
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 3; i++) {
+        const a0 = (i * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.r * (0.42 + i * 0.18), a0, a0 + Math.PI * 0.78);
+        ctx.stroke();
+      }
+
+      ctx.font = '700 8px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = "rgba(210, 236, 255, 0.72)";
+      ctx.textAlign = "center";
+      ctx.fillText("MAG STORM", 0, 3);
+
+      ctx.restore();
+    }
+  }
 
   function spawnVictoryBurst(cx, cy) {
     state.particles = [];
@@ -1441,14 +1532,17 @@
 
     if (state.pointer.active) {
       state.compass.targetAngle =
-        Math.atan2(state.pointer.y - cy, state.pointer.x - cx) + state.manualCompassOffset;
+        Math.atan2(state.pointer.y - cy, state.pointer.x - cx) +
+        state.manualCompassOffset +
+        state.declinationOffset;
     } else {
       // Gentle magnetic drift around North when idle
       state.compass.targetAngle =
         -Math.PI / 2 +
         Math.sin(state.time * 0.65) * 0.22 +
         Math.sin(state.time * 1.4) * 0.05 +
-        state.manualCompassOffset;
+        state.manualCompassOffset +
+        state.declinationOffset;
     }
 
     // Spring-damped magnetic needle physics for smooth rotation & settle
@@ -2179,6 +2273,7 @@
     const radius = Math.min(state.width, state.height) * 0.31;
 
     ctx.drawImage(chartCache, 0, 0, state.width, state.height);
+    drawStorms();
     drawAzimuthCompass(cx, cy, radius);
     drawTraceTargetOnChart();
     drawPantograph(cx, cy, radius);
@@ -2197,6 +2292,7 @@
 
     updateKeyboardControls(dt);
     state.scaleRatio += (state.targetScaleRatio - state.scaleRatio) * Math.min(1, dt * 10);
+    updateStorms(dt);
     updateCompass(dt);
     updatePressure(dt);
     updateHUDStats();
