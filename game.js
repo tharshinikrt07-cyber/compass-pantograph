@@ -13,6 +13,7 @@
   const traceStatusEl = document.getElementById("trace-status");
   const traceResetBtn = document.getElementById("trace-reset-btn");
   const hudLevelEl = document.getElementById("hud-level");
+  const hudLivesEl = document.getElementById("hud-lives");
   const hudScoreEl = document.getElementById("hud-score");
   const hudPressureEl = document.getElementById("hud-pressure");
   const hudProgressEl = document.getElementById("hud-progress");
@@ -82,12 +83,27 @@
     declinationOffset: 0,
     gameOver: false,
     criticalTimer: 0,
+    lives: 3,
+    hitCooldown: 0,
   };
 
-  function triggerGameOver() {
+  function loseLife(message) {
+    if (state.gameOver || state.trace.completed || state.hitCooldown > 0) return;
+    state.lives = Math.max(0, state.lives - 1);
+    state.hitCooldown = 1.4;
+    triggerErrorFeedback(`${message} \u2022 ${state.lives} ${state.lives === 1 ? "LIFE" : "LIVES"} LEFT`, "boundary");
+    updateHUDStats();
+    if (state.lives <= 0) {
+      triggerGameOver("ALL LIVES LOST");
+    }
+  }
+
+  function triggerGameOver(reason = "CRITICAL PRESSURE FAILURE") {
     if (state.gameOver) return;
     state.gameOver = true;
     playSfx("gameover");
+    const badgeEl = gameoverOverlayEl.querySelector(".gameover-badge");
+    if (badgeEl) badgeEl.textContent = reason;
     const total = state.trace.waypoints.length || 1;
     const pct = Math.round((state.trace.visitedCount / total) * 100);
     goLevelEl.textContent = String(state.level);
@@ -99,6 +115,8 @@
   function restartGame() {
     state.gameOver = false;
     state.criticalTimer = 0;
+    state.lives = 3;
+    state.hitCooldown = 0;
     state.level = 1;
     state.score = 0;
     state.trail.length = 0;
@@ -278,6 +296,9 @@
     const total = state.trace.waypoints.length || 1;
     const pct = Math.round((state.trace.visitedCount / total) * 100);
     hudLevelEl.textContent = String(state.level);
+    if (hudLivesEl) {
+      hudLivesEl.textContent = state.lives > 0 ? "\u2764\uFE0F".repeat(state.lives) : "\u{1F5A4}";
+    }
     hudScoreEl.textContent = String(state.score);
     hudProgressEl.textContent = `${pct}%`;
 
@@ -368,7 +389,8 @@
       stylusY <= c.y + margin ||
       stylusY >= c.y + c.h - margin
     ) {
-      triggerErrorFeedback("BOUNDARY REACHED \u2022 KEEP STYLUS INSIDE CHART", "boundary");
+      if (state.pointer.active) loseLife("BOUNDARY HIT");
+      else triggerErrorFeedback("BOUNDARY REACHED \u2022 KEEP STYLUS INSIDE CHART", "boundary");
       return;
     }
 
@@ -380,7 +402,8 @@
       stylusY >= wall.y - 8 &&
       stylusY <= wall.y + wall.h + 8
     ) {
-      triggerErrorFeedback("WALL COLLISION \u2022 TRACE ON THE CHART, NOT THE WALL", "boundary");
+      if (state.pointer.active) loseLife("WALL COLLISION");
+      else triggerErrorFeedback("WALL COLLISION \u2022 TRACE ON THE CHART, NOT THE WALL", "boundary");
       return;
     }
 
@@ -392,7 +415,7 @@
       if (prev && next) {
         const dist = pointToSegmentDist(stylusX, stylusY, prev.x, prev.y, next.x, next.y);
         if (dist > 68) {
-          triggerErrorFeedback("OFF TRACE PATH \u2022 FOLLOW THE GOLD GUIDE LINE", "trace");
+          loseLife("OFF TRACE PATH");
         }
       }
     }
@@ -2418,6 +2441,9 @@
       updateHUDStats();
       if (state.feedback.timer > 0) {
         state.feedback.timer = Math.max(0, state.feedback.timer - dt);
+      }
+      if (state.hitCooldown > 0) {
+        state.hitCooldown = Math.max(0, state.hitCooldown - dt);
       }
     }
     render();
