@@ -249,16 +249,21 @@
   }
 
   function showVictoryOverlay(completedLevel, tracePts, bonusPts) {
-    victoryTitleEl.textContent = `LEVEL ${completedLevel} COMPLETE!`;
-    victoryBadgeEl.textContent = `LEVEL ${completedLevel + 1} UNLOCKED`;
+    const isFinal = completedLevel >= 2;
+    victoryTitleEl.textContent = isFinal ? "ALL LEVELS COMPLETE!" : `LEVEL ${completedLevel} COMPLETE!`;
+    victoryBadgeEl.textContent = isFinal ? "MASTER CARTOGRAPHER" : "LEVEL 2 UNLOCKED";
     sumTraceEl.textContent = String(tracePts);
     sumBonusEl.textContent = `+${bonusPts}`;
     sumTotalEl.textContent = String(state.score);
-    victoryNextBtn.textContent = `START LEVEL ${completedLevel + 1}`;
+    victoryNextBtn.textContent = isFinal ? "PLAY AGAIN" : "START LEVEL 2";
     victoryOverlayEl.classList.remove("hidden");
   }
 
   victoryNextBtn.addEventListener("click", () => {
+    if (state.level > 2) {
+      restartGame();
+      return;
+    }
     victoryOverlayEl.classList.add("hidden");
     state.trail.length = 0;
     state.pressure.value = 100;
