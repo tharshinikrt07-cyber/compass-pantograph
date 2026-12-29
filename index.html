@@ -11,8 +11,26 @@
     <canvas id="game-canvas" aria-label="Compass Pantograph game canvas"></canvas>
     <header class="hud hud-top">
       <div class="title-badge">COMPASS PANTOGRAPH</div>
-      <div class="status-pill" id="status-readout">PHASE 9 &bull; SYNCHRONIZED</div>
+      <div class="status-pill" id="status-readout">PHASE 10 &bull; TRACE BLUEPRINT</div>
     </header>
+    <aside class="instructions-card" id="instructions-card" aria-label="How to trace the blueprint">
+      <div class="instructions-header">
+        <span>HOW TO TRACE</span>
+        <span class="trace-progress" id="trace-progress">0%</span>
+      </div>
+      <ol class="instructions-list">
+        <li>Move the <strong>Compass</strong> with your <strong>Mouse</strong> or <strong>WASD / Arrows</strong>.</li>
+        <li>Guide the stylus through each glowing gold checkpoint on the chart.</li>
+        <li>Use <strong>Q / E</strong> to steer the needle &amp; <strong>SCALE</strong> to enlarge on the wall.</li>
+      </ol>
+      <div class="trace-bar" aria-hidden="true">
+        <div class="trace-bar-fill" id="trace-bar-fill"></div>
+      </div>
+      <div class="instructions-footer">
+        <span id="trace-status">Next: Trace waypoint 1 of 6</span>
+        <button type="button" class="trace-reset-btn" id="trace-reset-btn">NEW TRACE</button>
+      </div>
+    </aside>
     <div class="scale-control" id="scale-control" aria-label="Pantograph scale control">
       <span class="scale-label">SCALE</span>
       <button type="button" class="scale-btn" id="scale-dec" aria-label="Decrease scale">&minus;</button>

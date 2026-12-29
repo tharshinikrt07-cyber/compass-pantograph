@@ -8,6 +8,10 @@
   const scaleValue = document.getElementById("scale-value");
   const scaleDec = document.getElementById("scale-dec");
   const scaleInc = document.getElementById("scale-inc");
+  const traceProgressEl = document.getElementById("trace-progress");
+  const traceBarFillEl = document.getElementById("trace-bar-fill");
+  const traceStatusEl = document.getElementById("trace-status");
+  const traceResetBtn = document.getElementById("trace-reset-btn");
 
   // Offscreen cache for the static antique cartographer table + sea chart
   const chartCache = document.createElement("canvas");
@@ -37,7 +41,129 @@
     keyboardActive: false,
     manualCompassOffset: 0,
     stylusVel: { x: 0, y: 0 },
+    trace: {
+      waypoints: [],
+      visitedCount: 0,
+      completed: false,
+    },
   };
+
+  function buildTraceWaypoints() {
+    const cx = state.width * 0.5;
+    const cy = state.height * 0.5;
+    const r = Math.min(state.width, state.height) * 0.2;
+    const count = 6;
+    const pts = [];
+    for (let i = 0; i < count; i++) {
+      const a = (i * Math.PI * 2) / count - Math.PI / 2;
+      pts.push({
+        x: cx + Math.cos(a) * r,
+        y: cy + Math.sin(a) * r,
+        nx: Math.cos(a),
+        ny: Math.sin(a),
+        visited: false,
+      });
+    }
+    state.trace.waypoints = pts;
+    state.trace.visitedCount = 0;
+    state.trace.completed = false;
+    updateTraceHUD();
+  }
+
+  function updateTraceHUD() {
+    const total = state.trace.waypoints.length || 1;
+    const done = state.trace.visitedCount;
+    const pct = Math.round((done / total) * 100);
+    traceProgressEl.textContent = `${pct}%`;
+    traceBarFillEl.style.width = `${pct}%`;
+    if (state.trace.completed) {
+      traceStatusEl.textContent = "Blueprint traced onto wall!";
+    } else {
+      traceStatusEl.textContent = `Next: Waypoint ${done + 1} of ${total}`;
+    }
+  }
+
+  function checkTraceProgress(stylusX, stylusY) {
+    if (state.trace.completed || !state.trace.waypoints.length) return;
+    const nextIdx = state.trace.visitedCount;
+    const wp = state.trace.waypoints[nextIdx];
+    if (!wp) return;
+    const dist = Math.hypot(stylusX - wp.x, stylusY - wp.y);
+    if (dist <= 30) {
+      wp.visited = true;
+      state.trace.visitedCount += 1;
+      if (state.trace.visitedCount >= state.trace.waypoints.length) {
+        state.trace.completed = true;
+      }
+      updateTraceHUD();
+    }
+  }
+
+  function drawTraceTargetOnChart() {
+    const pts = state.trace.waypoints;
+    if (!pts.length) return;
+
+    ctx.save();
+    // Dashed blueprint guide outline
+    ctx.strokeStyle = "rgba(217, 164, 65, 0.55)";
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Solid traced segments
+    if (state.trace.visitedCount > 1) {
+      ctx.strokeStyle = "rgba(87, 199, 212, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let i = 0; i < state.trace.visitedCount; i++) {
+        const p = pts[i];
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      if (state.trace.completed) ctx.closePath();
+      ctx.stroke();
+    }
+
+    // Waypoint markers
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const isNext = !state.trace.completed && i === state.trace.visitedCount;
+      if (isNext) {
+        const pulse = 1 + Math.sin(state.time * 6) * 0.28;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 13 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(217, 164, 65, 0.25)";
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, isNext ? 8 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = p.visited ? "#57c7d4" : isNext ? "#f5d37a" : "rgba(44, 28, 12, 0.72)";
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = p.visited ? "#0b2e4d" : "#f5d37a";
+      ctx.stroke();
+
+      ctx.font = '700 9px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = p.visited || isNext ? "#1a110b" : "#f5d37a";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(i + 1), p.x, p.y);
+    }
+    ctx.restore();
+  }
+
+  traceResetBtn.addEventListener("click", () => {
+    state.trail.length = 0;
+    buildTraceWaypoints();
+  });
 
   function setTargetScale(val) {
     const clamped = Math.min(3.0, Math.max(0.5, Math.round(val * 20) / 20));
@@ -85,6 +211,8 @@
       state.pointer.x = state.width * 0.5;
       state.pointer.y = state.height * 0.5;
     }
+
+    buildTraceWaypoints();
   }
 
   function updateCoordsReadout() {
@@ -1625,6 +1753,7 @@
     const qy = py + (ey - by);
 
     // Record stylus ink trail at D
+    checkTraceProgress(dx, dy);
     state.trail.push({ x: dx, y: dy });
     if (state.trail.length > 110) {
       state.trail.shift();
@@ -1696,6 +1825,7 @@
 
     ctx.drawImage(chartCache, 0, 0, state.width, state.height);
     drawAzimuthCompass(cx, cy, radius);
+    drawTraceTargetOnChart();
     drawPantograph(cx, cy, radius);
     drawEnlargedBlueprintLive(state.chartRect);
   }
